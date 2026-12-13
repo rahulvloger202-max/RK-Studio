@@ -1,0 +1,23 @@
+{
+  "name": "RK Studio Dev — Developer Hub",
+  "short_name": "RK Studio Dev",
+  "description": "Simple open hub for developers to publish and install apps, APKs, compilers, and tools.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#080D1A",
+  "theme_color": "#2563EB",
+  "icons": [
+    {
+      "src": "assets/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23080D1A'/%3E%3Crect x='24' y='24' width='464' height='464' rx='96' fill='none' stroke='%232563EB' stroke-width='18'/%3E%3Cpath d='M124 148h108c54 0 88 30 88 78 0 36-20 62-52 72l62 96h-64l-54-88h-34v88h-54V148zm54 46v66h48c24 0 40-12 40-33s-16-33-40-33h-48zm168-46h54v246h-54V148z' fill='%23ffffff'/%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

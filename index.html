@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#080D1A" />
+  <meta name="description" content="RK Studio Dev — Open developer hub and app store for Android APKs, IDEs, compilers, Termux scripts, and live web tools." />
+  <title>RK Studio Dev — Developer Hub &amp; App Store</title>
+  <link rel="icon" type="image/png" href="assets/logo.png" />
+  <link rel="apple-touch-icon" href="assets/logo.png" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="brand-glow-line"></div>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand-wrap" id="brandHomeBtn" role="button" tabindex="0">
+        <div class="brand-logo" id="brandLogoSlot"></div>
+        <span class="brand-title">RK Studio Dev</span>
+      </div>
+
+      <nav class="desktop-nav" id="desktopNav" aria-label="Desktop navigation"></nav>
+
+      <div class="topbar-actions">
+        <button class="icon-circle-btn" id="guideTopBtn" type="button" aria-label="Install Guide"></button>
+        <button class="icon-circle-btn" id="searchToggleBtn" type="button" aria-label="Search"></button>
+        <button class="btn btn-primary profile-pill" id="authActionBtn" type="button"></button>
+      </div>
+    </div>
+
+    <div class="search-drawer hidden" id="searchDrawer">
+      <div class="container">
+        <div class="search-box">
+          <span class="search-icon" id="searchIconSlot"></span>
+          <input type="text" id="searchInput" placeholder="Search apps, compilers, scripts, developers..." autocomplete="off" />
+          <button class="icon-clear-btn hidden" id="clearSearchBtn" type="button" aria-label="Clear search"></button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <section class="hero-card" id="heroSection">
+      <div class="hero-top">
+        <div class="hero-copy">
+          <div class="pill-tag">RK STUDIO DEV HUB</div>
+          <h1>Apps &amp; Dev Tools, Published in Seconds.</h1>
+          <p>Install verified APKs, compilers, Termux scripts, and live web tools directly — simpler than GitHub, built for mobile creators.</p>
+          <div class="action-row hero-links">
+            <a class="btn btn-secondary" id="ytChannelBtn" href="https://www.youtube.com/@rkstudiodev-w4c" target="_blank" rel="noopener noreferrer"></a>
+            <button class="btn btn-primary hidden" id="pwaInstallBtn" type="button"></button>
+          </div>
+        </div>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <span class="stat-value" id="statApps">0</span>
+            <span class="stat-label">RELEASES</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-value" id="statDownloads">0</span>
+            <span class="stat-label">INSTALLS</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-value" id="statDevs">0</span>
+            <span class="stat-label">BUILDERS</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="category-strip" id="categoryStrip"></div>
+    </section>
+
+    <section class="spotlight-wrap hidden" id="spotlightSection"></section>
+
+    <div class="dev-banner hidden" id="devFilterBanner">
+      <div class="dev-banner-left">
+        <div class="dev-avatar" id="devAvatarSlot">RK</div>
+        <div>
+          <span class="dev-banner-label">DEVELOPER PROFILE</span>
+          <strong id="devFilterName"></strong>
+          <p class="dev-banner-stats" id="devFilterStats"></p>
+        </div>
+      </div>
+      <div class="action-row" style="margin-top:0;">
+        <button class="btn btn-secondary" id="shareDevBtn" type="button">Share</button>
+        <button class="btn btn-primary" id="clearDevFilterBtn" type="button">All Apps</button>
+      </div>
+    </div>
+
+    <section class="store-section" id="storeFeedSection">
+      <div class="section-head">
+        <h2 id="feedHeading">Explore Releases</h2>
+        <div class="section-right">
+          <select id="sortSelect" class="mini-select" aria-label="Sort">
+            <option value="featured">Featured</option>
+            <option value="downloads">Top Installs</option>
+            <option value="stars">Top Starred</option>
+            <option value="newest">Newest</option>
+          </select>
+          <span class="result-count" id="resultCount">0</span>
+        </div>
+      </div>
+      <div class="apps-grid" id="appsGrid"></div>
+    </section>
+
+    <section class="studio-section hidden" id="myStudioSection"></section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div>
+        <strong class="footer-brand">RK Studio Dev</strong>
+        <p class="footer-copy">Open Developer Hub &amp; App Store by Rahul Kumar.</p>
+      </div>
+      <div class="footer-links">
+        <button type="button" class="footer-link-btn" id="footerAboutBtn">About</button>
+        <button type="button" class="footer-link-btn" id="footerSafetyBtn">Security</button>
+        <button type="button" class="footer-link-btn" id="footerRulesBtn">Rules</button>
+        <a class="footer-link-btn" id="footerYtLink" href="https://www.youtube.com/@rkstudiodev-w4c" target="_blank" rel="noopener noreferrer">YouTube</a>
+      </div>
+    </div>
+  </footer>
+
+  <nav class="bottom-nav" id="bottomNav" aria-label="Main navigation"></nav>
+
+  <div id="fabRoot" class="fab-stack"></div>
+  <div id="modalRoot"></div>
+  <div id="toastRoot" class="toast-stack"></div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+
+  <script src="js/firebase-config.js"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/github-engine.js"></script>
+  <script src="js/edge-client.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/extras.js"></script>
+  <script src="js/codebase.js"></script>
+  <script src="js/dev-tokens.js"></script>
+  <script src="js/cloud-hub.js"></script>
+  <script src="js/studio-modals.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
