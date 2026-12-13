@@ -28,33 +28,32 @@ body {
   color: var(--text) !important;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif !important;
   overflow-x: hidden;
+  padding-bottom: 96px !important;
 }
 
 body.rk-gate-locked > *:not(#rkAuthGate):not(#rkProModalOverlay):not(#rkProToastWrap) {
   display: none !important;
 }
 
-/* Top Header & Navigation Polish */
 header, .topbar, .app-header {
-  background: rgba(8, 13, 26, 0.88) !important;
+  background: rgba(8, 13, 26, 0.9) !important;
   backdrop-filter: blur(16px) !important;
   -webkit-backdrop-filter: blur(16px) !important;
-  border-bottom: 2px solid rgba(37, 99, 235, 0.22) !important;
+  border-bottom: 2px solid rgba(37, 99, 235, 0.24) !important;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35) !important;
 }
 
 .bottom-nav, nav.mobile-nav {
-  background: rgba(15, 23, 42, 0.94) !important;
+  background: rgba(15, 23, 42, 0.96) !important;
   backdrop-filter: blur(18px) !important;
-  border-top: 2px solid rgba(37, 99, 235, 0.24) !important;
+  border-top: 2px solid rgba(37, 99, 235, 0.28) !important;
 }
 
-/* Decluttered Bold Cards (Zero Thin Lines) */
 .hero-card, .app-card, .detail-block, .sync-card, .empty-state, .stat-box, .admin-row, .comment-row {
   background: var(--surface) !important;
-  border: 2px solid rgba(148, 163, 184, 0.14) !important;
+  border: 2px solid rgba(148, 163, 184, 0.16) !important;
   border-radius: var(--radius-lg) !important;
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.32) !important;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.34) !important;
 }
 
 .hero-card {
@@ -69,8 +68,8 @@ header, .topbar, .app-header {
 }
 
 .app-card:hover, .app-card:active {
-  border-color: rgba(37, 99, 235, 0.65) !important;
-  box-shadow: 0 16px 36px rgba(37, 99, 235, 0.18) !important;
+  border-color: rgba(37, 99, 235, 0.7) !important;
+  box-shadow: 0 16px 36px rgba(37, 99, 235, 0.2) !important;
   transform: translateY(-2px);
 }
 
@@ -78,7 +77,6 @@ header, .topbar, .app-header {
   gap: 16px !important;
 }
 
-/* Bold Wide Buttons */
 .btn {
   min-height: 46px !important;
   border-radius: 14px !important;
@@ -86,7 +84,7 @@ header, .topbar, .app-header {
   letter-spacing: 0.01em !important;
   border: 2px solid transparent !important;
   padding: 10px 16px !important;
-  transition: transform 0.14s ease, filter 0.14s ease, background 0.14s ease !important;
+  transition: transform 0.14s ease, filter 0.14s ease !important;
 }
 
 .btn:active {
@@ -96,42 +94,42 @@ header, .topbar, .app-header {
 .btn-primary {
   background: var(--accent-grad) !important;
   color: #ffffff !important;
-  box-shadow: 0 8px 24px rgba(37, 99, 235, 0.32) !important;
+  box-shadow: 0 8px 24px rgba(37, 99, 235, 0.34) !important;
 }
 
 .btn-secondary {
   background: var(--surface-2) !important;
   color: var(--text) !important;
-  border-color: rgba(148, 163, 184, 0.2) !important;
+  border-color: rgba(148, 163, 184, 0.22) !important;
 }
 
 .btn-warn {
   background: rgba(255, 107, 26, 0.18) !important;
-  color: #ff8c4c !important;
-  border-color: rgba(255, 107, 26, 0.45) !important;
+  color: #ff9457 !important;
+  border-color: rgba(255, 107, 26, 0.48) !important;
 }
 
 .btn-danger {
   background: rgba(239, 68, 68, 0.16) !important;
   color: #fca5a5 !important;
-  border-color: rgba(239, 68, 68, 0.45) !important;
+  border-color: rgba(239, 68, 68, 0.48) !important;
 }
 
-/* Inputs */
 input, textarea, select {
   background: #0b1222 !important;
   color: var(--text) !important;
-  border: 2px solid rgba(148, 163, 184, 0.2) !important;
+  border: 2px solid rgba(148, 163, 184, 0.22) !important;
   border-radius: 14px !important;
   padding: 13px 15px !important;
   font-size: 0.94rem !important;
   font-weight: 600 !important;
+  width: 100%;
 }
 
 input:focus, textarea:focus, select:focus {
   outline: none !important;
   border-color: var(--accent) !important;
-  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.2) !important;
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.22) !important;
 }
 
 .hub-tabs {
@@ -140,7 +138,7 @@ input:focus, textarea:focus, select:focus {
   background: #0b1222 !important;
   padding: 6px !important;
   border-radius: 16px !important;
-  border: 2px solid rgba(148, 163, 184, 0.14) !important;
+  border: 2px solid rgba(148, 163, 184, 0.16) !important;
 }
 
 .hub-tab {
@@ -156,7 +154,7 @@ input:focus, textarea:focus, select:focus {
   color: #ffffff !important;
 }
 
-/* Flagship Landing & Auth Gate */
+/* Auth Gate */
 #rkAuthGate {
   position: fixed;
   inset: 0;
@@ -216,7 +214,7 @@ input:focus, textarea:focus, select:focus {
   padding: 6px 14px;
   border-radius: 999px;
   background: rgba(37, 99, 235, 0.16);
-  border: 2px solid rgba(37, 99, 235, 0.38);
+  border: 2px solid rgba(37, 99, 235, 0.4);
   color: #93c5fd;
   font-size: 0.76rem;
   font-weight: 800;
@@ -243,8 +241,8 @@ input:focus, textarea:focus, select:focus {
 }
 
 .rk-gate-card {
-  background: rgba(15, 23, 42, 0.92);
-  border: 2px solid rgba(37, 99, 235, 0.28);
+  background: rgba(15, 23, 42, 0.94);
+  border: 2px solid rgba(37, 99, 235, 0.3);
   border-radius: 24px;
   padding: 20px;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
@@ -309,6 +307,52 @@ input:focus, textarea:focus, select:focus {
   letter-spacing: 0.05em;
 }
 
+.rk-pass-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.rk-pass-wrap input {
+  padding-right: 48px !important;
+}
+
+.rk-pass-eye {
+  position: absolute;
+  right: 8px;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: none;
+  background: rgba(148, 163, 184, 0.12);
+  color: #cbd5e1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.rk-pass-eye svg {
+  width: 18px;
+  height: 18px;
+}
+
+.rk-forgot-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: -4px;
+}
+
+.rk-link-btn {
+  background: transparent;
+  border: none;
+  color: #60a5fa;
+  font-weight: 800;
+  font-size: 0.84rem;
+  padding: 4px 2px;
+  cursor: pointer;
+}
+
 .rk-gate-divider {
   display: flex;
   align-items: center;
@@ -353,7 +397,7 @@ input:focus, textarea:focus, select:focus {
 
 .rk-preview-link {
   background: transparent;
-  border: 2px solid rgba(148, 163, 184, 0.22);
+  border: 2px solid rgba(148, 163, 184, 0.24);
   color: var(--text-muted);
   padding: 10px 16px;
   border-radius: 12px;
@@ -371,7 +415,7 @@ input:focus, textarea:focus, select:focus {
 
 .rk-gate-badges span {
   background: rgba(15, 23, 42, 0.9);
-  border: 2px solid rgba(148, 163, 184, 0.14);
+  border: 2px solid rgba(148, 163, 184, 0.16);
   color: #cbd5e1;
   padding: 6px 12px;
   border-radius: 10px;
@@ -379,7 +423,7 @@ input:focus, textarea:focus, select:focus {
   font-weight: 800;
 }
 
-/* Guest Preview Lock Bar */
+/* Guest Bar */
 #rkGuestBar {
   position: fixed;
   top: 0;
@@ -415,7 +459,7 @@ input:focus, textarea:focus, select:focus {
 }
 
 body.rk-guest-preview {
-  padding-top: 52px !important;
+  padding-top: 54px !important;
 }
 
 /* Custom Obsidian Dialog Engine */
@@ -423,7 +467,7 @@ body.rk-guest-preview {
   position: fixed;
   inset: 0;
   z-index: 10000;
-  background: rgba(4, 8, 18, 0.82);
+  background: rgba(4, 8, 18, 0.84);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   display: flex;
@@ -445,12 +489,12 @@ body.rk-guest-preview {
   max-width: 680px;
   max-height: 90vh;
   background: #0f172a;
-  border-top: 2px solid rgba(37, 99, 235, 0.45);
+  border-top: 2px solid rgba(37, 99, 235, 0.5);
   border-radius: 26px 26px 0 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  box-shadow: 0 -18px 60px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 -18px 60px rgba(0, 0, 0, 0.68);
   transform: translateY(28px);
   transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
   position: relative;
@@ -477,7 +521,7 @@ body.rk-guest-preview {
   width: 44px;
   height: 5px;
   border-radius: 99px;
-  background: rgba(148, 163, 184, 0.35);
+  background: rgba(148, 163, 184, 0.38);
   margin: 10px auto 2px;
   flex-shrink: 0;
 }
@@ -488,7 +532,7 @@ body.rk-guest-preview {
   justify-content: space-between;
   gap: 12px;
   padding: 12px 18px 14px;
-  border-bottom: 2px solid rgba(148, 163, 184, 0.12);
+  border-bottom: 2px solid rgba(148, 163, 184, 0.14);
   flex-shrink: 0;
 }
 
@@ -503,7 +547,7 @@ body.rk-guest-preview {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  border: 2px solid rgba(148, 163, 184, 0.22);
+  border: 2px solid rgba(148, 163, 184, 0.24);
   background: #162036;
   color: #ffffff;
   display: inline-flex;
@@ -530,7 +574,7 @@ body.rk-guest-preview {
     padding: 24px;
   }
   .rk-pro-dialog {
-    border: 2px solid rgba(37, 99, 235, 0.4);
+    border: 2px solid rgba(37, 99, 235, 0.45);
     border-radius: 24px;
     max-height: 86vh;
   }
@@ -539,7 +583,7 @@ body.rk-guest-preview {
   }
 }
 
-/* Custom Toast Notifications */
+/* Custom Toast */
 #rkProToastWrap {
   position: fixed;
   top: 16px;
@@ -556,7 +600,7 @@ body.rk-guest-preview {
 .rk-pro-toast {
   background: #0f172a;
   color: #ffffff;
-  border: 2px solid rgba(37, 99, 235, 0.5);
+  border: 2px solid rgba(37, 99, 235, 0.52);
   border-left-width: 6px;
   border-radius: 14px;
   padding: 12px 15px;
@@ -573,4 +617,141 @@ body.rk-guest-preview {
 @keyframes rkToastIn {
   from { opacity: 0; transform: translateY(-10px) scale(0.97); }
   to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Circular FAB Command Hub */
+#rkFabWrap {
+  position: fixed;
+  right: 18px;
+  bottom: 84px;
+  z-index: 8800;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+#rkFabWrap.rk-hidden {
+  display: none !important;
+}
+
+.rk-fab-menu {
+  display: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+#rkFabWrap.open .rk-fab-menu {
+  display: flex;
+}
+
+.rk-fab-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: #0f172a;
+  color: #f8fafc;
+  border: 2px solid rgba(37, 99, 235, 0.45);
+  border-radius: 999px;
+  padding: 10px 16px;
+  font-size: 0.85rem;
+  font-weight: 800;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+}
+
+.rk-fab-item svg {
+  width: 18px;
+  height: 18px;
+  color: #60a5fa;
+}
+
+.rk-fab-main {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.24);
+  background: var(--accent-grad);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 12px 32px rgba(37, 99, 235, 0.48), 0 0 20px rgba(255, 107, 26, 0.3);
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+
+#rkFabWrap.open .rk-fab-main {
+  transform: rotate(45deg);
+}
+
+.rk-fab-main svg {
+  width: 26px;
+  height: 26px;
+}
+
+/* Account Center & Spotlight Search */
+.rk-sec-card {
+  background: #0b1222;
+  border: 2px solid rgba(148, 163, 184, 0.18);
+  border-radius: 18px;
+  padding: 16px;
+  margin-bottom: 14px;
+}
+
+.rk-sec-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.rk-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.rk-status-pill.ok {
+  background: rgba(34, 197, 94, 0.16);
+  color: #4ade80;
+  border: 2px solid rgba(34, 197, 94, 0.4);
+}
+
+.rk-status-pill.warn {
+  background: rgba(255, 107, 26, 0.16);
+  color: #fb923c;
+  border: 2px solid rgba(255, 107, 26, 0.4);
+}
+
+.rk-search-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.rk-search-item {
+  width: 100%;
+  text-align: left;
+  background: #0b1222;
+  border: 2px solid rgba(148, 163, 184, 0.18);
+  border-radius: 16px;
+  padding: 14px;
+  color: #f8fafc;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rk-search-item:hover, .rk-search-item:active {
+  border-color: var(--accent);
 }

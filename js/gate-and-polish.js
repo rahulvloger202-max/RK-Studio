@@ -10,7 +10,6 @@
       .replace(/"/g, "&quot;");
   }
 
-  /* 1. Custom Pro Dialog & Toast Engine (Replaces old flat dialogs) */
   function ensureModalRoot() {
     var ov = document.getElementById("rkProModalOverlay");
     if (ov) return ov;
@@ -20,7 +19,7 @@
       '<div class="rk-pro-dialog" role="dialog" aria-modal="true">' +
         '<div class="rk-pro-handle"></div>' +
         '<div class="rk-pro-head">' +
-          '<h3 id="rkProModalTitle">Dialog</h3>' +
+          '<h3 id="rkProModalTitle">RK Studio Dev</h3>' +
           '<button type="button" class="rk-pro-close" id="rkProCloseBtn" aria-label="Close">' +
             '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>' +
           "</button>" +
@@ -81,7 +80,7 @@
       el.style.transform = "translateY(-8px)";
       el.style.transition = "all 0.2s ease";
       setTimeout(function () { el.remove(); }, 220);
-    }, 3000);
+    }, 3200);
   }
 
   function proConfirm(title, message, confirmLabel, isDanger) {
@@ -89,7 +88,7 @@
       var box = document.createElement("div");
       box.className = "form-stack";
       box.innerHTML =
-        '<p style="color:#cbd5e1;font-size:0.94rem;line-height:1.5;margin:0 0 14px;">' + esc(message) + "</p>" +
+        '<p style="color:#cbd5e1;font-size:0.94rem;line-height:1.5;margin:0 0 16px;">' + esc(message) + "</p>" +
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">' +
           '<button type="button" class="btn btn-secondary" id="rkCfmNo">Cancel</button>' +
           '<button type="button" class="btn ' + (isDanger ? "btn-danger" : "btn-primary") + '" id="rkCfmYes">' + esc(confirmLabel || "Confirm") + "</button>" +
@@ -106,6 +105,54 @@
     });
   }
 
+  function openForgotPasswordModal(prefillEmail) {
+    var box = document.createElement("div");
+    box.className = "form-stack";
+    box.innerHTML =
+      '<div class="rk-sec-card">' +
+        '<strong style="display:block;margin-bottom:6px;">Password Reset Link (Official Email)</strong>' +
+        '<p style="color:#94a3b8;font-size:0.86rem;line-height:1.5;margin:0 0 12px;">Apna registered email daalein. Firebase turant aapke Gmail par password reset karne ka link bhej dega.</p>' +
+        '<form id="rkResetForm" class="rk-gate-form">' +
+          '<input type="email" id="rkResetEmail" required placeholder="you@gmail.com" value="' + esc(prefillEmail || "") + '" />' +
+          '<button type="submit" class="btn btn-primary btn-full" id="rkResetSubmit">Send Reset Link</button>' +
+        "</form>" +
+        '<div id="rkResetStatus" style="margin-top:10px;font-size:0.84rem;font-weight:700;color:#4ade80;"></div>' +
+      "</div>" +
+      '<div class="rk-sec-card" style="margin-bottom:0;">' +
+        '<strong style="display:block;margin-bottom:6px;">Email ya Account Yaad Nahi?</strong>' +
+        '<p style="color:#94a3b8;font-size:0.84rem;line-height:1.5;margin:0;">Agar aapne Google se account banaya tha, toh pichli screen par <strong>Continue with Google</strong> dabakar apne phone ke Gmail se 1 tap mein wapas login kar sakte hain.</p>' +
+      "</div>";
+
+    openProModal({ title: "Account & Password Recovery", content: box, small: true });
+
+    box.querySelector("#rkResetForm").addEventListener("submit", async function (ev) {
+      ev.preventDefault();
+      var em = box.querySelector("#rkResetEmail").value.trim();
+      var btn = box.querySelector("#rkResetSubmit");
+      var st = box.querySelector("#rkResetStatus");
+      if (!em) return;
+      btn.disabled = true;
+      btn.textContent = "Sending link...";
+      st.textContent = "";
+      try {
+        if (!window.firebase || !firebase.auth || !firebase.apps.length) {
+          throw new Error("Auth ready nahi hai, 2 second baad try karein.");
+        }
+        await firebase.auth().sendPasswordResetEmail(em);
+        st.style.color = "#4ade80";
+        st.textContent = "Reset link bhej diya gaya hai! Apna Gmail Inbox aur Spam folder check karein.";
+        proToast("Password reset email sent!", "success");
+      } catch (err) {
+        st.style.color = "#fca5a5";
+        st.textContent = (err && err.message) || "Reset email nahi ja saka.";
+        proToast(st.textContent, "danger");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Send Reset Link";
+      }
+    });
+  }
+
   if (window.RKUI) {
     window.RKUI.openModal = openProModal;
     window.RKUI.closeModal = closeProModal;
@@ -113,7 +160,14 @@
     window.RKUI.confirmDialog = proConfirm;
   }
 
-  /* 2. Flagship Landing & Auth Gate */
+  window.RKProUI = {
+    openModal: openProModal,
+    closeModal: closeProModal,
+    toast: proToast,
+    confirm: proConfirm,
+    openForgotPassword: openForgotPasswordModal
+  };
+
   function isSignedIn() {
     if (window.RKDB && typeof RKDB.getUser === "function" && RKDB.getUser()) return true;
     if (window.firebase && firebase.auth && firebase.apps && firebase.apps.length && firebase.auth().currentUser) return true;
@@ -127,7 +181,7 @@
     bar.id = "rkGuestBar";
     bar.className = "rk-hidden";
     bar.innerHTML =
-      '<span>Guest Preview Mode — Sign in for Downloads, Codebase &amp; Publishing</span>' +
+      '<span>Guest Preview — Downloads, Codebase &amp; Publish ke liye Sign In karein</span>' +
       '<button type="button" id="rkGuestSignInBtn">Sign In</button>';
     document.body.appendChild(bar);
     bar.querySelector("#rkGuestSignInBtn").addEventListener("click", function () {
@@ -167,7 +221,15 @@
             "</div>" +
             '<div class="rk-gate-field">' +
               '<label>Password</label>' +
-              '<input type="password" id="rkGatePass" required minlength="6" placeholder="Minimum 6 characters" autocomplete="current-password" />' +
+              '<div class="rk-pass-wrap">' +
+                '<input type="password" id="rkGatePass" required minlength="6" placeholder="Minimum 6 characters" autocomplete="current-password" />' +
+                '<button type="button" class="rk-pass-eye" id="rkTogglePass" aria-label="Show Password">' +
+                  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>' +
+                "</button>" +
+              "</div>" +
+            "</div>" +
+            '<div class="rk-forgot-row" id="rkForgotRow">' +
+              '<button type="button" class="rk-link-btn" id="rkForgotBtn">Forgot Password / Recover Account?</button>' +
             "</div>" +
             '<button type="submit" class="btn btn-primary btn-full" id="rkGateSubmitBtn">Sign In to RK Studio Dev</button>' +
           "</form>" +
@@ -191,12 +253,24 @@
 
     var tabs = gate.querySelectorAll("[data-gmode]");
     var nameWrap = gate.querySelector("#rkGateNameWrap");
+    var forgotRow = gate.querySelector("#rkForgotRow");
     var submitBtn = gate.querySelector("#rkGateSubmitBtn");
+    var passInput = gate.querySelector("#rkGatePass");
+
+    gate.querySelector("#rkTogglePass").addEventListener("click", function () {
+      passInput.type = passInput.type === "password" ? "text" : "password";
+    });
+
+    gate.querySelector("#rkForgotBtn").addEventListener("click", function () {
+      openForgotPasswordModal(gate.querySelector("#rkGateEmail").value.trim());
+    });
+
     tabs.forEach(function (btn) {
       btn.addEventListener("click", function () {
         gateMode = btn.getAttribute("data-gmode");
         tabs.forEach(function (t) { t.classList.toggle("active", t === btn); });
         nameWrap.classList.toggle("hidden", gateMode !== "signup");
+        forgotRow.classList.toggle("hidden", gateMode === "signup");
         submitBtn.textContent = gateMode === "signup" ? "Create Free Developer Account" : "Sign In to RK Studio Dev";
       });
     });
@@ -204,7 +278,7 @@
     gate.querySelector("#rkGateForm").addEventListener("submit", async function (ev) {
       ev.preventDefault();
       var email = gate.querySelector("#rkGateEmail").value.trim();
-      var pass = gate.querySelector("#rkGatePass").value;
+      var pass = passInput.value;
       var name = gate.querySelector("#rkGateName").value.trim();
       submitBtn.disabled = true;
       submitBtn.textContent = "Please wait...";
@@ -217,7 +291,10 @@
           if (name && cred.user && cred.user.updateProfile) {
             await cred.user.updateProfile({ displayName: name });
           }
-          proToast("Account created! Welcome to RK Studio Dev.", "success");
+          if (cred.user && cred.user.sendEmailVerification) {
+            cred.user.sendEmailVerification().catch(function () {});
+          }
+          proToast("Account created! Verification email sent.", "success");
         } else {
           await firebase.auth().signInWithEmailAndPassword(email, pass);
           proToast("Signed in successfully!", "success");
@@ -260,6 +337,7 @@
   function syncGateVisibility() {
     var gate = ensureAuthGate();
     var guestBar = ensureGuestBar();
+    var fab = document.getElementById("rkFabWrap");
     var loggedIn = isSignedIn();
 
     if (loggedIn) {
@@ -267,20 +345,22 @@
       guestBar.classList.add("rk-hidden");
       document.body.classList.remove("rk-gate-locked");
       document.body.classList.remove("rk-guest-preview");
+      if (fab) fab.classList.remove("rk-hidden");
     } else if (guestPreview) {
       gate.classList.add("rk-hidden");
       guestBar.classList.remove("rk-hidden");
       document.body.classList.remove("rk-gate-locked");
       document.body.classList.add("rk-guest-preview");
+      if (fab) fab.classList.add("rk-hidden");
     } else {
       gate.classList.remove("rk-hidden");
       guestBar.classList.add("rk-hidden");
       document.body.classList.add("rk-gate-locked");
       document.body.classList.remove("rk-guest-preview");
+      if (fab) fab.classList.add("rk-hidden");
     }
   }
 
-  /* Lock interactive actions in Guest Preview so visitors convert into real accounts */
   document.addEventListener("click", function (ev) {
     if (isSignedIn() || !guestPreview) return;
     var target = ev.target && ev.target.closest ? ev.target.closest("button, a") : null;
