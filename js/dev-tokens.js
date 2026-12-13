@@ -1,5 +1,5 @@
 window.RKDevTokens = (function () {
-  const LS_TOKENS = "rk_studio_dev_tokens_v1";
+  const LS_TOKENS = "rk_studio_dev_tokens_v2";
 
   function loadAll() {
     try {
@@ -13,7 +13,7 @@ window.RKDevTokens = (function () {
   function saveAll(list) {
     try {
       localStorage.setItem(LS_TOKENS, JSON.stringify(list));
-    } catch (e) { /* ignore */ }
+    } catch (e) {}
   }
 
   function randomHex(len) {
@@ -26,13 +26,22 @@ window.RKDevTokens = (function () {
     return Array.from(arr).map(function (b) { return b.toString(16).padStart(2, "0"); }).join("");
   }
 
-  function createToken(user, label, scopes) {
+  async function sha256Text(text) {
+    if (!window.crypto || !crypto.subtle) return "";
+    const buf = new TextEncoder().encode(text);
+    const hash = await crypto.subtle.digest("SHA-256", buf);
+    return Array.from(new Uint8Array(hash)).map(function (b) { return b.toString(16).padStart(2, "0"); }).join("");
+  }
+
+  async function createToken(user, label, scopes) {
     const rawSecret = "rk_pat_" + randomHex(20);
+    const digest = await sha256Text(rawSecret);
     const entry = {
       id: "tok_" + Date.now(),
       ownerUid: user.uid,
       label: String(label || "Studio CLI Token").trim().slice(0, 50),
       prefix: rawSecret.slice(0, 14) + "..." + rawSecret.slice(-4),
+      sha256: digest.slice(0, 16),
       scopes: scopes && scopes.length ? scopes : ["read:catalog", "publish:releases"],
       createdAt: Date.now()
     };
@@ -43,73 +52,94 @@ window.RKDevTokens = (function () {
   }
 
   function revokeToken(tokenId) {
-    const next = loadAll().filter(function (t) { return t.id !== tokenId; });
-    saveAll(next);
+    saveAll(loadAll().filter(function (t) { return t.id !== tokenId; }));
+  }
+
+  function getLiveEndpoints(apps, user) {
+    const cfg = window.RK_CONFIG || {};
+    const projectId = cfg.projectId || (cfg.firebase && cfg.firebase.projectId) || "rk-studio-dev";
+    const base = "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(projectId) + "/databases/(default)/documents";
+    const sampleApp = (apps || []).find(function (a) { return user && a.authorUid === user.uid; }) || (apps && apps[0]) || { id: "YOUR_APP_ID" };
+    return {
+      catalogUrl: base + "/apps?pageSize=50",
+      appUrl: base + "/apps/" + encodeURIComponent(sampleApp.id),
+      sampleId: sampleApp.id
+    };
   }
 
   function openGenerateModal(user, onDone) {
     const form = document.createElement("form");
     form.className = "form-stack";
     form.innerHTML =
-      '<div class="field"><label>Token Name</label><input id="tokLabel" required placeholder="e.g. PrimX-IDE CI / Termux Deploy" /></div>' +
+      '<div class="field"><label>Token Name</label><input id="tokLabel" required placeholder="e.g. PrimX-IDE / Termux Uploader" /></div>' +
       '<div class="detail-block"><h4>Permissions (Scopes)</h4>' +
         '<div class="scope-grid">' +
-          '<label class="scope-check"><input type="checkbox" value="read:catalog" checked /> <span>read:catalog (Apps &amp; Updates JSON)</span></label>' +
-          '<label class="scope-check"><input type="checkbox" value="publish:releases" checked /> <span>publish:releases (Upload APKs / Tools)</span></label>' +
-          '<label class="scope-check"><input type="checkbox" value="write:codebase" checked /> <span>write:codebase (Push Source Files)</span></label>' +
-          '<label class="scope-check"><input type="checkbox" value="read:analytics" /> <span>read:analytics (Download Stats)</span></label>' +
+          '<label class="scope-check"><input type="checkbox" value="read:catalog" checked /> <span>read:catalog (Public Apps JSON)</span></label>' +
+          '<label class="scope-check"><input type="checkbox" value="publish:releases" checked /> <span>publish:releases (Push APKs &amp; Builds)</span></label>' +
+          '<label class="scope-check"><input type="checkbox" value="write:codebase" checked /> <span>write:codebase (Sync Source Files)</span></label>' +
         "</div>" +
       "</div>" +
-      '<button type="submit" class="btn btn-primary btn-full">' + RKIcons.get("key") + "<span>Generate Personal Access Token</span></button>";
+      '<button type="submit" class="btn btn-primary btn-full">' + RKIcons.get("key") + "<span>Generate Access Token</span></button>";
 
-    form.addEventListener("submit", function (ev) {
+    form.addEventListener("submit", async function (ev) {
       ev.preventDefault();
       const label = form.querySelector("#tokLabel").value;
       const scopes = Array.from(form.querySelectorAll('input[type="checkbox"]:checked')).map(function (c) { return c.value; });
-      const created = createToken(user, label, scopes);
+      const created = await createToken(user, label, scopes);
 
       const reveal = document.createElement("div");
       reveal.className = "form-stack";
       reveal.innerHTML =
-        '<div class="hint-box">Ye token abhi copy karke safe rakh lo — security ke liye dobara poora secret nahi dikhaya jayega.</div>' +
+        '<div class="hint-box">Ye token abhi copy karke safe rakh lo. Dobara poora secret nahi dikhaya jayega.</div>' +
         '<div class="code-box">' + RKUI.escapeHtml(created.secret) + "</div>" +
-        '<div class="action-row" style="margin-top:0;">' +
-          '<button type="button" class="btn btn-primary btn-full" id="copyNewPatBtn">' + RKIcons.get("copy") + "<span>Copy Access Token</span></button>" +
-        "</div>";
+        '<button type="button" class="btn btn-primary btn-full" id="copyNewPatBtn">' + RKIcons.get("copy") + "<span>Copy Access Token</span></button>";
 
-      RKUI.openModal({ title: "New RK Studio Dev Token Ready", content: reveal, small: true });
+      RKUI.openModal({ title: "New RK Studio Dev Token", content: reveal, small: true });
       reveal.querySelector("#copyNewPatBtn").addEventListener("click", function () {
         RKExtras.copyText(created.secret, "Token copied!");
       });
       if (typeof onDone === "function") onDone();
     });
 
-    RKUI.openModal({ title: "Generate API / PAT Token", content: form, small: true });
+    RKUI.openModal({ title: "Generate Developer Token", content: form, small: true });
   }
 
   function renderPanel(container, user, apps, onRefresh) {
     const myTokens = loadAll().filter(function (t) { return t.ownerUid === user.uid; });
-    const workerBase = (window.RKEdge && RKEdge.getWorkerBase()) || "https://your-worker.workers.dev";
-    const sampleApp = apps.find(function (a) { return a.authorUid === user.uid; }) || apps[0] || { id: "primx-ide-official" };
-    const updateUrl = workerBase + "/api/update/" + encodeURIComponent(sampleApp.id) + ".json";
-    const catalogUrl = workerBase + "/api/catalog";
+    const ep = getLiveEndpoints(apps, user);
 
-    const curlSnippet =
-      "# 1. Check latest version JSON (Auto-Update API)\n" +
-      "curl -sL " + updateUrl + "\n\n" +
-      "# 2. Upload APK / Tool via Edge API (Firebase ID Token)\n" +
-      'curl -X POST "' + workerBase + '/api/upload" \\\n' +
-      '  -H "Authorization: Bearer YOUR_ID_TOKEN" \\\n' +
-      '  -H "X-RK-Filename: app-release.apk" \\\n' +
-      '  -H "X-RK-Filetype: APK" \\\n' +
-      '  -H "X-RK-Version: v1.0" \\\n' +
-      '  --data-binary "@app-release.apk"';
+    const jsSnippet =
+      "// Live Auto-Update Checker (Works without Cloudflare)\n" +
+      'fetch("' + ep.appUrl + '")\n' +
+      "  .then(r => r.json())\n" +
+      "  .then(doc => console.log(doc.fields.version.stringValue, doc.fields.downloadUrl.stringValue));";
+
+    const termuxCmd = "bash /sdcard/RK-Studio/rk-upload.sh /sdcard/Download/app.apk";
 
     container.innerHTML =
       '<div class="hero-card">' +
         '<div class="row-between" style="margin-bottom:14px;">' +
-          '<div><h3>Personal Access Tokens (PAT) &amp; Developer APIs</h3><p style="color:var(--text-muted);font-size:0.86rem;">GitHub PAT ki tarah apni RK Studio Dev API keys generate karein aur apps/tools mein live update &amp; upload API use karein.</p></div>' +
-          '<button type="button" class="btn btn-primary" id="genTokBtn">' + RKIcons.get("key") + "<span>Generate New Token</span></button>" +
+          '<div><h3>Live Cloud REST API (No Cloudflare Needed)</h3><p style="color:var(--text-muted);font-size:0.86rem;">Tumhara live Firestore JSON API abhi chalu hai — seedha Test button dabakar live response dekho.</p></div>' +
+          '<button type="button" class="btn btn-primary" id="testLiveApiBtn">' + RKIcons.get("rocket") + "<span>Test Live API</span></button>" +
+        "</div>" +
+        '<div class="code-box" style="margin-bottom:10px;">GET ' + RKUI.escapeHtml(ep.catalogUrl) + "\nGET " + RKUI.escapeHtml(ep.appUrl) + "</div>" +
+        '<div class="action-row" style="margin-top:0;margin-bottom:12px;">' +
+          '<button type="button" class="btn btn-secondary" id="copyCatApiBtn">' + RKIcons.get("copy") + "<span>Copy Catalog API</span></button>" +
+          '<button type="button" class="btn btn-secondary" id="copyJsApiBtn">' + RKIcons.get("terminal") + "<span>Copy Update Code</span></button>" +
+        "</div>" +
+        '<div id="liveApiPreview" class="code-box hidden" style="max-height:200px;overflow:auto;"></div>' +
+      "</div>" +
+      '<div class="hero-card">' +
+        '<div class="row-between" style="margin-bottom:12px;">' +
+          '<div><h3>Direct Large APK Upload (Termux CLI)</h3><p style="color:var(--text-muted);font-size:0.86rem;">Bina Cloudflare ke phone se badi APK/ZIP (typically 2 GB tak) GitHub Releases par upload karo aur direct link pao:</p></div>' +
+        "</div>" +
+        '<div class="code-box" style="margin-bottom:10px;">' + RKUI.escapeHtml(termuxCmd) + "</div>" +
+        '<button type="button" class="btn btn-secondary" id="copyUploadCliBtn">' + RKIcons.get("copy") + "<span>Copy Upload Command</span></button>" +
+      "</div>" +
+      '<div class="hero-card">' +
+        '<div class="row-between" style="margin-bottom:14px;">' +
+          '<div><h3>Personal Access Tokens (PAT)</h3><p style="color:var(--text-muted);font-size:0.86rem;">Apne CLI aur developer integrations ke liye SHA-256 fingerprinted tokens manage karein.</p></div>' +
+          '<button type="button" class="btn btn-primary" id="genTokBtn">' + RKIcons.get("key") + "<span>Generate Token</span></button>" +
         "</div>" +
         (myTokens.length
           ? myTokens.map(function (t) {
@@ -125,29 +155,7 @@ window.RKDevTokens = (function () {
                 "</div>"
               );
             }).join("")
-          : '<div class="hint-box">Abhi koi PAT token generate nahi hua hai. Upar "Generate New Token" dabakar 1 second mein banayein.</div>') +
-      "</div>" +
-      '<div class="hero-card">' +
-        '<h3 style="margin-bottom:10px;">Live REST Endpoints &amp; Codebase API</h3>' +
-        '<div class="detail-block" style="margin-bottom:12px;"><h4>Public Catalog &amp; Auto-Update Endpoints</h4>' +
-          '<div class="code-box" style="margin-bottom:10px;">GET ' + RKUI.escapeHtml(catalogUrl) + "\nGET " + RKUI.escapeHtml(updateUrl) + "</div>" +
-          '<div class="action-row" style="margin-top:0;">' +
-            '<button type="button" class="btn btn-secondary" id="copyUpdateUrlBtn">' + RKIcons.get("copy") + "<span>Copy Update API</span></button>" +
-            '<button type="button" class="btn btn-secondary" id="copyCurlBtn">' + RKIcons.get("terminal") + "<span>Copy cURL Upload Script</span></button>" +
-          "</div>" +
-        "</div>" +
-        '<div class="detail-block"><h4>CLI / Automation Example</h4><div class="code-box">' + RKUI.escapeHtml(curlSnippet) + "</div></div>" +
-      "</div>" +
-      '<div class="hero-card">' +
-        '<h3 style="margin-bottom:10px;">Free Cloud &amp; External API Keys Hub</h3>' +
-        '<p style="color:var(--text-muted);font-size:0.86rem;margin-bottom:12px;">Apne free hosting, database, storage token, aur AI keys yahin se 1 tap mein generate kar sakte hain:</p>' +
-        '<div class="action-row" style="margin-top:0;">' +
-          '<a class="btn btn-secondary" href="https://github.com/settings/tokens/new?scopes=repo&description=RK-Studio-Dev" target="_blank" rel="noopener noreferrer">' + RKIcons.get("github") + "<span>Get GitHub PAT Token</span></a>" +
-          '<a class="btn btn-secondary" href="https://console.firebase.google.com/" target="_blank" rel="noopener noreferrer">' + RKIcons.get("cloud") + "<span>Firebase Free DB &amp; Auth</span></a>" +
-          '<a class="btn btn-secondary" href="https://dash.cloudflare.com/" target="_blank" rel="noopener noreferrer">' + RKIcons.get("rocket") + "<span>Cloudflare Workers &amp; Pages</span></a>" +
-          '<a class="btn btn-secondary" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">' + RKIcons.get("key") + "<span>Free Gemini API Key</span></a>" +
-          (user.isAdmin ? '<button type="button" class="btn btn-warn" id="openAdminCloudFromTok">' + RKIcons.get("shield") + "<span>Connect Live Backend</span></button>" : "") +
-        "</div>" +
+          : '<div class="hint-box">Abhi koi token nahi bana hai. Upar Generate Token dabao.</div>') +
       "</div>";
 
     container.querySelector("#genTokBtn").addEventListener("click", function () {
@@ -160,17 +168,31 @@ window.RKDevTokens = (function () {
         if (typeof onRefresh === "function") onRefresh();
       });
     });
-    container.querySelector("#copyUpdateUrlBtn").addEventListener("click", function () {
-      RKExtras.copyText(updateUrl, "Auto-Update API URL copied!");
+    container.querySelector("#copyCatApiBtn").addEventListener("click", function () {
+      RKExtras.copyText(ep.catalogUrl, "Live Catalog API copied!");
     });
-    container.querySelector("#copyCurlBtn").addEventListener("click", function () {
-      RKExtras.copyText(curlSnippet, "cURL script copied!");
+    container.querySelector("#copyJsApiBtn").addEventListener("click", function () {
+      RKExtras.copyText(jsSnippet, "Auto-Update JS code copied!");
     });
-    const admCloudBtn = container.querySelector("#openAdminCloudFromTok");
-    if (admCloudBtn) admCloudBtn.addEventListener("click", function () { RKCloudHub.open(onRefresh); });
+    container.querySelector("#copyUploadCliBtn").addEventListener("click", function () {
+      RKExtras.copyText(termuxCmd, "Termux upload command copied!");
+    });
+    container.querySelector("#testLiveApiBtn").addEventListener("click", async function () {
+      const out = container.querySelector("#liveApiPreview");
+      out.classList.remove("hidden");
+      out.textContent = "Fetching live data from Google Firestore API...";
+      try {
+        const res = await fetch(ep.catalogUrl);
+        const data = await res.json();
+        const count = Array.isArray(data.documents) ? data.documents.length : 0;
+        out.textContent = "HTTP " + res.status + " OK | Live Apps in Cloud: " + count + "\n\n" + JSON.stringify(data, null, 2).slice(0, 1500);
+        RKUI.toast("Live API working (" + count + " apps)!", "success");
+      } catch (e) {
+        out.textContent = "Error: " + e.message;
+        RKUI.toast("API check failed.", "danger");
+      }
+    });
   }
 
-  return {
-    renderPanel: renderPanel
-  };
+  return { renderPanel: renderPanel };
 })();

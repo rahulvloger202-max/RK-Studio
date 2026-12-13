@@ -1,4 +1,4 @@
-const CACHE_NAME = "rk-studio-dev-v7";
+const CACHE_NAME = "rk-studio-dev-v8";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
