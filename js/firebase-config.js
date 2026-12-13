@@ -1,13 +1,27 @@
 window.RK_CONFIG = {
-  adminEmail: "admin@rkstudio.dev",
+  enabled: true,
+  adminEmail: "r45774092@gmail.com",
   edgeWorkerUrl: "",
-
+  apiKey: "AIzaSyBD3c8of7HO8aE4Orvvf-9enR6aGULQygc",
+  authDomain: "rk-studio-dev.firebaseapp.com",
+  projectId: "rk-studio-dev",
+  storageBucket: "rk-studio-dev.firebasestorage.app",
+  messagingSenderId: "1080730687963",
+  appId: "1:1080730687963:web:036b69884a689708906ffe",
   firebase: {
-    apiKey: "PASTE_YOUR_API_KEY",
-    authDomain: "PASTE_YOUR_AUTH_DOMAIN",
-    projectId: "PASTE_YOUR_PROJECT_ID",
-    storageBucket: "PASTE_YOUR_STORAGE_BUCKET",
-    messagingSenderId: "PASTE_YOUR_SENDER_ID",
-    appId: "PASTE_YOUR_APP_ID"
+    apiKey: "AIzaSyBD3c8of7HO8aE4Orvvf-9enR6aGULQygc",
+    authDomain: "rk-studio-dev.firebaseapp.com",
+    projectId: "rk-studio-dev",
+    storageBucket: "rk-studio-dev.firebasestorage.app",
+    messagingSenderId: "1080730687963",
+    appId: "1:1080730687963:web:036b69884a689708906ffe"
+  },
+  firebaseConfig: {
+    apiKey: "AIzaSyBD3c8of7HO8aE4Orvvf-9enR6aGULQygc",
+    authDomain: "rk-studio-dev.firebaseapp.com",
+    projectId: "rk-studio-dev",
+    storageBucket: "rk-studio-dev.firebasestorage.app",
+    messagingSenderId: "1080730687963",
+    appId: "1:1080730687963:web:036b69884a689708906ffe"
   }
 };
