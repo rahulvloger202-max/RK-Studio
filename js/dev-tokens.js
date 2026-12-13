@@ -1,197 +1,264 @@
-window.RKDevTokens = (function () {
-  const LS_TOKENS = "rk_studio_dev_tokens_v2";
+window.RK_MASTER_API = "https://rk-studio-api.onrender.com";
 
-  function loadAll() {
-    try {
-      const raw = localStorage.getItem(LS_TOKENS);
-      return raw ? JSON.parse(raw) : [];
-    } catch (e) {
-      return [];
+window.RKDevTokens = (function () {
+  var API = window.RK_MASTER_API;
+
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function toast(msg, type) {
+    if (window.RKProUI && RKProUI.toast) return RKProUI.toast(msg, type);
+    if (window.RKUI && RKUI.toast) return RKUI.toast(msg, type);
+  }
+
+  function openModal(opts) {
+    if (window.RKProUI && RKProUI.openModal) return RKProUI.openModal(opts);
+    if (window.RKUI && RKUI.openModal) return RKUI.openModal(opts);
+  }
+
+  function copyText(text, label) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        toast(label || "Copied!", "success");
+      }).catch(function () {
+        toast("Copy manually.", "warn");
+      });
     }
   }
 
-  function saveAll(list) {
-    try {
-      localStorage.setItem(LS_TOKENS, JSON.stringify(list));
-    } catch (e) {}
-  }
-
   function randomHex(len) {
-    const arr = new Uint8Array(len);
-    if (window.crypto && window.crypto.getRandomValues) {
-      window.crypto.getRandomValues(arr);
+    var arr = new Uint8Array(len);
+    if (window.crypto && crypto.getRandomValues) {
+      crypto.getRandomValues(arr);
     } else {
-      for (let i = 0; i < len; i++) arr[i] = Math.floor(Math.random() * 256);
+      for (var i = 0; i < len; i++) arr[i] = Math.floor(Math.random() * 256);
     }
     return Array.from(arr).map(function (b) { return b.toString(16).padStart(2, "0"); }).join("");
   }
 
-  async function sha256Text(text) {
-    if (!window.crypto || !crypto.subtle) return "";
-    const buf = new TextEncoder().encode(text);
-    const hash = await crypto.subtle.digest("SHA-256", buf);
+  async function sha256Full(text) {
+    var buf = new TextEncoder().encode(String(text));
+    var hash = await crypto.subtle.digest("SHA-256", buf);
     return Array.from(new Uint8Array(hash)).map(function (b) { return b.toString(16).padStart(2, "0"); }).join("");
   }
 
-  async function createToken(user, label, scopes) {
-    const rawSecret = "rk_pat_" + randomHex(20);
-    const digest = await sha256Text(rawSecret);
-    const entry = {
-      id: "tok_" + Date.now(),
+  async function loadCloudTokens(uid) {
+    if (!window.firebase || !firebase.firestore || !firebase.apps.length) return [];
+    var snap = await firebase.firestore().collection("tokens").where("ownerUid", "==", uid).get();
+    var list = [];
+    snap.forEach(function (doc) {
+      var d = doc.data() || {};
+      d.id = doc.id;
+      list.push(d);
+    });
+    list.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+    return list;
+  }
+
+  async function createCloudToken(user, label, scopes) {
+    var rawSecret = "rk_pat_" + randomHex(20);
+    var tokenHash = await sha256Full(rawSecret);
+    var entry = {
       ownerUid: user.uid,
-      label: String(label || "Studio CLI Token").trim().slice(0, 50),
+      ownerEmail: user.email || "",
+      label: String(label || "Master CLI Token").trim().slice(0, 50),
       prefix: rawSecret.slice(0, 14) + "..." + rawSecret.slice(-4),
-      sha256: digest.slice(0, 16),
-      scopes: scopes && scopes.length ? scopes : ["read:catalog", "publish:releases"],
+      scopes: scopes && scopes.length ? scopes : ["read:catalog", "publish:releases", "write:codebase"],
+      revoked: false,
       createdAt: Date.now()
     };
-    const all = loadAll();
-    all.unshift(entry);
-    saveAll(all);
-    return { entry: entry, secret: rawSecret };
+    await firebase.firestore().collection("tokens").doc(tokenHash).set(entry);
+    return { id: tokenHash, entry: entry, secret: rawSecret };
   }
 
-  function revokeToken(tokenId) {
-    saveAll(loadAll().filter(function (t) { return t.id !== tokenId; }));
-  }
-
-  function getLiveEndpoints(apps, user) {
-    const cfg = window.RK_CONFIG || {};
-    const projectId = cfg.projectId || (cfg.firebase && cfg.firebase.projectId) || "rk-studio-dev";
-    const base = "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(projectId) + "/databases/(default)/documents";
-    const sampleApp = (apps || []).find(function (a) { return user && a.authorUid === user.uid; }) || (apps && apps[0]) || { id: "YOUR_APP_ID" };
-    return {
-      catalogUrl: base + "/apps?pageSize=50",
-      appUrl: base + "/apps/" + encodeURIComponent(sampleApp.id),
-      sampleId: sampleApp.id
-    };
+  async function revokeCloudToken(tokenHash) {
+    await firebase.firestore().collection("tokens").doc(tokenHash).delete();
   }
 
   function openGenerateModal(user, onDone) {
-    const form = document.createElement("form");
+    var form = document.createElement("form");
     form.className = "form-stack";
     form.innerHTML =
-      '<div class="field"><label>Token Name</label><input id="tokLabel" required placeholder="e.g. PrimX-IDE / Termux Uploader" /></div>' +
-      '<div class="detail-block"><h4>Permissions (Scopes)</h4>' +
+      '<div class="field"><label>Token Name</label><input id="tokLabel" required placeholder="e.g. PrimX-IDE / Termux Upload" /></div>' +
+      '<div class="rk-sec-card">' +
+        '<strong style="display:block;margin-bottom:10px;">Permissions (Server Enforced)</strong>' +
         '<div class="scope-grid">' +
-          '<label class="scope-check"><input type="checkbox" value="read:catalog" checked /> <span>read:catalog (Public Apps JSON)</span></label>' +
-          '<label class="scope-check"><input type="checkbox" value="publish:releases" checked /> <span>publish:releases (Push APKs &amp; Builds)</span></label>' +
-          '<label class="scope-check"><input type="checkbox" value="write:codebase" checked /> <span>write:codebase (Sync Source Files)</span></label>' +
+          '<label class="scope-check"><input type="checkbox" value="read:catalog" checked /> <span>read:catalog (Apps &amp; Repos JSON)</span></label>' +
+          '<label class="scope-check"><input type="checkbox" value="publish:releases" checked /> <span>publish:releases (Direct Server APK Upload)</span></label>' +
+          '<label class="scope-check"><input type="checkbox" value="write:codebase" checked /> <span>write:codebase (Sync Repositories)</span></label>' +
         "</div>" +
       "</div>" +
-      '<button type="submit" class="btn btn-primary btn-full">' + RKIcons.get("key") + "<span>Generate Access Token</span></button>";
+      '<button type="submit" class="btn btn-primary btn-full" id="tokCreateSubmit">Generate Live Cloud Token</button>';
 
     form.addEventListener("submit", async function (ev) {
       ev.preventDefault();
-      const label = form.querySelector("#tokLabel").value;
-      const scopes = Array.from(form.querySelectorAll('input[type="checkbox"]:checked')).map(function (c) { return c.value; });
-      const created = await createToken(user, label, scopes);
+      var btn = form.querySelector("#tokCreateSubmit");
+      var label = form.querySelector("#tokLabel").value;
+      var scopes = Array.from(form.querySelectorAll('input[type="checkbox"]:checked')).map(function (c) { return c.value; });
+      btn.disabled = true;
+      btn.textContent = "Saving to Cloud...";
+      try {
+        var created = await createCloudToken(user, label, scopes);
+        var reveal = document.createElement("div");
+        reveal.className = "form-stack";
+        reveal.innerHTML =
+          '<div class="rk-sec-card">' +
+            '<strong style="display:block;color:#4ade80;margin-bottom:6px;">Real Cloud Token Active!</strong>' +
+            '<p style="color:#94a3b8;font-size:0.84rem;margin:0 0 10px;">Ise abhi copy kar lo — server par sirf iska SHA-256 hash save hua hai, dobara nahi dikhega.</p>' +
+            '<div class="code-box" style="word-break:break-all;">' + esc(created.secret) + "</div>" +
+          "</div>" +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">' +
+            '<button type="button" class="btn btn-primary" id="copyNewPatBtn">Copy Token</button>' +
+            '<button type="button" class="btn btn-secondary" id="verifyNewPatBtn">Verify on Server</button>' +
+          "</div>" +
+          '<div id="patVerifyOut" class="code-box hidden" style="margin-top:10px;"></div>';
 
-      const reveal = document.createElement("div");
-      reveal.className = "form-stack";
-      reveal.innerHTML =
-        '<div class="hint-box">Ye token abhi copy karke safe rakh lo. Dobara poora secret nahi dikhaya jayega.</div>' +
-        '<div class="code-box">' + RKUI.escapeHtml(created.secret) + "</div>" +
-        '<button type="button" class="btn btn-primary btn-full" id="copyNewPatBtn">' + RKIcons.get("copy") + "<span>Copy Access Token</span></button>";
-
-      RKUI.openModal({ title: "New RK Studio Dev Token", content: reveal, small: true });
-      reveal.querySelector("#copyNewPatBtn").addEventListener("click", function () {
-        RKExtras.copyText(created.secret, "Token copied!");
-      });
-      if (typeof onDone === "function") onDone();
+        openModal({ title: "Live Master PAT Created", content: reveal, small: true });
+        reveal.querySelector("#copyNewPatBtn").addEventListener("click", function () {
+          copyText(created.secret, "Cloud PAT copied!");
+        });
+        reveal.querySelector("#verifyNewPatBtn").addEventListener("click", async function () {
+          var out = reveal.querySelector("#patVerifyOut");
+          out.classList.remove("hidden");
+          out.textContent = "Checking with Render Master Server (cold start me ~50s lag sakta hai)...";
+          try {
+            var r = await fetch(API + "/api/v1/whoami", {
+              method: "POST",
+              headers: { Authorization: "Bearer " + created.secret }
+            });
+            var d = await r.json();
+            out.textContent = "HTTP " + r.status + "\n" + JSON.stringify(d, null, 2);
+            toast(d.ok ? "Token Server Verified!" : "Verification failed", d.ok ? "success" : "danger");
+          } catch (e) {
+            out.textContent = "Error: " + e.message;
+          }
+        });
+        if (typeof onDone === "function") onDone();
+      } catch (err) {
+        toast((err && err.message) || "Token create failed.", "danger");
+        btn.disabled = false;
+        btn.textContent = "Generate Live Cloud Token";
+      }
     });
 
-    RKUI.openModal({ title: "Generate Developer Token", content: form, small: true });
+    openModal({ title: "Generate Cloud Access Token", content: form, small: true });
   }
 
   function renderPanel(container, user, apps, onRefresh) {
-    const myTokens = loadAll().filter(function (t) { return t.ownerUid === user.uid; });
-    const ep = getLiveEndpoints(apps, user);
-
-    const jsSnippet =
-      "// Live Auto-Update Checker (Works without Cloudflare)\n" +
-      'fetch("' + ep.appUrl + '")\n' +
-      "  .then(r => r.json())\n" +
-      "  .then(doc => console.log(doc.fields.version.stringValue, doc.fields.downloadUrl.stringValue));";
-
-    const termuxCmd = "bash /sdcard/RK-Studio/rk-upload.sh /sdcard/Download/app.apk";
+    var cliUpload =
+      'curl -X POST "' + API + '/api/v1/upload?filename=app.apk" \\\n' +
+      '  -H "Authorization: Bearer YOUR_RK_PAT_TOKEN" \\\n' +
+      '  --data-binary @/sdcard/Download/app.apk';
 
     container.innerHTML =
       '<div class="hero-card">' +
         '<div class="row-between" style="margin-bottom:14px;">' +
-          '<div><h3>Live Cloud REST API (No Cloudflare Needed)</h3><p style="color:var(--text-muted);font-size:0.86rem;">Tumhara live Firestore JSON API abhi chalu hai — seedha Test button dabakar live response dekho.</p></div>' +
-          '<button type="button" class="btn btn-primary" id="testLiveApiBtn">' + RKIcons.get("rocket") + "<span>Test Live API</span></button>" +
+          '<div><h3>Master API Server (Live on Render)</h3><p style="color:var(--text-muted);font-size:0.86rem;">Ek hi central server jo Direct APK Uploads, Real PAT Verification, Apps aur Repos API handle karta hai.</p></div>' +
         "</div>" +
-        '<div class="code-box" style="margin-bottom:10px;">GET ' + RKUI.escapeHtml(ep.catalogUrl) + "\nGET " + RKUI.escapeHtml(ep.appUrl) + "</div>" +
-        '<div class="action-row" style="margin-top:0;margin-bottom:12px;">' +
-          '<button type="button" class="btn btn-secondary" id="copyCatApiBtn">' + RKIcons.get("copy") + "<span>Copy Catalog API</span></button>" +
-          '<button type="button" class="btn btn-secondary" id="copyJsApiBtn">' + RKIcons.get("terminal") + "<span>Copy Update Code</span></button>" +
+        '<div class="code-box" style="margin-bottom:12px;">' +
+          "GET  " + esc(API) + "/api/v1/health\n" +
+          "GET  " + esc(API) + "/api/v1/apps\n" +
+          "GET  " + esc(API) + "/api/v1/repos\n" +
+          "POST " + esc(API) + "/api/v1/upload?filename=app.apk\n" +
+          "POST " + esc(API) + "/api/v1/whoami" +
         "</div>" +
-        '<div id="liveApiPreview" class="code-box hidden" style="max-height:200px;overflow:auto;"></div>' +
-      "</div>" +
-      '<div class="hero-card">' +
-        '<div class="row-between" style="margin-bottom:12px;">' +
-          '<div><h3>Direct Large APK Upload (Termux CLI)</h3><p style="color:var(--text-muted);font-size:0.86rem;">Bina Cloudflare ke phone se badi APK/ZIP (typically 2 GB tak) GitHub Releases par upload karo aur direct link pao:</p></div>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">' +
+          '<button type="button" class="btn btn-primary" id="rkMasterHealthBtn">Check Server Status</button>' +
+          '<button type="button" class="btn btn-secondary" id="rkOpenBrowserUpBtn">Upload APK from Phone</button>' +
+          '<button type="button" class="btn btn-secondary" id="rkOpenReposFromApi">Open Repositories</button>' +
         "</div>" +
-        '<div class="code-box" style="margin-bottom:10px;">' + RKUI.escapeHtml(termuxCmd) + "</div>" +
-        '<button type="button" class="btn btn-secondary" id="copyUploadCliBtn">' + RKIcons.get("copy") + "<span>Copy Upload Command</span></button>" +
+        '<div id="rkMasterApiOut" class="code-box hidden" style="max-height:200px;overflow:auto;"></div>' +
       "</div>" +
       '<div class="hero-card">' +
         '<div class="row-between" style="margin-bottom:14px;">' +
-          '<div><h3>Personal Access Tokens (PAT)</h3><p style="color:var(--text-muted);font-size:0.86rem;">Apne CLI aur developer integrations ke liye SHA-256 fingerprinted tokens manage karein.</p></div>' +
-          '<button type="button" class="btn btn-primary" id="genTokBtn">' + RKIcons.get("key") + "<span>Generate Token</span></button>" +
+          '<div><h3>Cloud Personal Access Tokens (PAT)</h3><p style="color:var(--text-muted);font-size:0.86rem;">Firestore synced tokens — Revoke dabate hi server par access turant band ho jata hai.</p></div>' +
+          '<button type="button" class="btn btn-primary" id="genTokBtn">Generate Cloud Token</button>' +
         "</div>" +
-        (myTokens.length
-          ? myTokens.map(function (t) {
-              return (
-                '<div class="admin-row row-between">' +
-                  "<div>" +
-                    "<strong>" + RKUI.escapeHtml(t.label) + '</strong> <span class="badge badge-version">' + RKUI.escapeHtml(t.prefix) + "</span>" +
-                    '<div class="app-specs" style="margin-top:6px;">' +
-                      t.scopes.map(function (s) { return '<span class="spec-pill">' + RKUI.escapeHtml(s) + "</span>"; }).join("") +
-                    "</div>" +
-                  "</div>" +
-                  '<button type="button" class="btn btn-danger" data-revtok="' + RKUI.escapeHtml(t.id) + '">Revoke</button>' +
-                "</div>"
-              );
-            }).join("")
-          : '<div class="hint-box">Abhi koi token nahi bana hai. Upar Generate Token dabao.</div>') +
+        '<div id="rkCloudTokList"><p style="color:#94a3b8;font-size:0.86rem;">Loading cloud tokens...</p></div>' +
+      "</div>" +
+      '<div class="hero-card">' +
+        '<h3 style="margin-top:0;">Termux / PrimX-IDE Direct Push Command</h3>' +
+        '<div class="code-box" style="margin-bottom:10px;">' + esc(cliUpload) + "</div>" +
+        '<button type="button" class="btn btn-secondary" id="copyCurlUpBtn">Copy Push Command</button>' +
       "</div>";
 
     container.querySelector("#genTokBtn").addEventListener("click", function () {
-      openGenerateModal(user, onRefresh);
+      openGenerateModal(user, function () { loadAndPaintTokens(); });
     });
-    container.querySelectorAll("[data-revtok]").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        revokeToken(btn.getAttribute("data-revtok"));
-        RKUI.toast("Token revoked.", "danger");
-        if (typeof onRefresh === "function") onRefresh();
-      });
+
+    container.querySelector("#copyCurlUpBtn").addEventListener("click", function () {
+      copyText(cliUpload, "CLI upload command copied!");
     });
-    container.querySelector("#copyCatApiBtn").addEventListener("click", function () {
-      RKExtras.copyText(ep.catalogUrl, "Live Catalog API copied!");
+
+    container.querySelector("#rkOpenBrowserUpBtn").addEventListener("click", function () {
+      if (window.RKMasterHub && RKMasterHub.openUploader) RKMasterHub.openUploader();
     });
-    container.querySelector("#copyJsApiBtn").addEventListener("click", function () {
-      RKExtras.copyText(jsSnippet, "Auto-Update JS code copied!");
+
+    container.querySelector("#rkOpenReposFromApi").addEventListener("click", function () {
+      if (window.RKMasterHub && RKMasterHub.openReposHub) RKMasterHub.openReposHub();
     });
-    container.querySelector("#copyUploadCliBtn").addEventListener("click", function () {
-      RKExtras.copyText(termuxCmd, "Termux upload command copied!");
-    });
-    container.querySelector("#testLiveApiBtn").addEventListener("click", async function () {
-      const out = container.querySelector("#liveApiPreview");
+
+    container.querySelector("#rkMasterHealthBtn").addEventListener("click", async function () {
+      var out = container.querySelector("#rkMasterApiOut");
       out.classList.remove("hidden");
-      out.textContent = "Fetching live data from Google Firestore API...";
+      out.textContent = "Contacting " + API + " (agar sleep tha toh ~50s lag sakta hai)...";
       try {
-        const res = await fetch(ep.catalogUrl);
-        const data = await res.json();
-        const count = Array.isArray(data.documents) ? data.documents.length : 0;
-        out.textContent = "HTTP " + res.status + " OK | Live Apps in Cloud: " + count + "\n\n" + JSON.stringify(data, null, 2).slice(0, 1500);
-        RKUI.toast("Live API working (" + count + " apps)!", "success");
+        var r = await fetch(API + "/api/v1/health");
+        var d = await r.json();
+        out.textContent = "HTTP " + r.status + " LIVE\n" + JSON.stringify(d, null, 2);
+        toast(d.storageReady ? "Master Server & GitHub Storage Ready!" : "Server Live (GH_TOKEN check karein)", d.storageReady ? "success" : "warn");
       } catch (e) {
         out.textContent = "Error: " + e.message;
-        RKUI.toast("API check failed.", "danger");
+        toast("Server connect nahi hua.", "danger");
       }
     });
+
+    async function loadAndPaintTokens() {
+      var listEl = container.querySelector("#rkCloudTokList");
+      try {
+        var tokens = await loadCloudTokens(user.uid);
+        if (!tokens.length) {
+          listEl.innerHTML = '<div class="rk-sec-card" style="margin:0;"><p style="margin:0;color:#94a3b8;">Abhi koi Cloud Token nahi bana hai. Upar Generate Cloud Token dabao.</p></div>';
+          return;
+        }
+        listEl.innerHTML = tokens.map(function (t) {
+          return (
+            '<div class="admin-row row-between" style="margin-bottom:10px;padding:14px;">' +
+              "<div>" +
+                "<strong>" + esc(t.label) + '</strong> <span class="rk-status-pill ok" style="margin-left:6px;">' + esc(t.prefix) + "</span>" +
+                '<div style="color:#94a3b8;font-size:0.78rem;margin-top:6px;">Scopes: ' + esc((t.scopes || []).join(", ")) + "</div>" +
+              "</div>" +
+              '<button type="button" class="btn btn-danger" data-revtok="' + esc(t.id) + '">Revoke</button>' +
+            "</div>"
+          );
+        }).join("");
+
+        listEl.querySelectorAll("[data-revtok]").forEach(function (btn) {
+          btn.addEventListener("click", async function () {
+            btn.disabled = true;
+            btn.textContent = "Revoking...";
+            try {
+              await revokeCloudToken(btn.getAttribute("data-revtok"));
+              toast("Cloud token permanently revoked!", "success");
+              loadAndPaintTokens();
+            } catch (e) {
+              toast("Revoke failed: " + e.message, "danger");
+              btn.disabled = false;
+              btn.textContent = "Revoke";
+            }
+          });
+        });
+      } catch (err) {
+        listEl.innerHTML = '<p style="color:#fca5a5;">Tokens load error: ' + esc(err.message) + "</p>";
+      }
+    }
+
+    loadAndPaintTokens();
   }
 
   return { renderPanel: renderPanel };
