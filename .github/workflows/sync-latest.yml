@@ -40,7 +40,6 @@ jobs:
 
           changed = False
 
-          # 1. Sync Maven catalog
           mvn_path = "data/maven-catalog.json"
           if os.path.exists(mvn_path):
               with open(mvn_path, "r", encoding="utf-8") as f:
@@ -71,7 +70,6 @@ jobs:
                       f.write("\n")
                   changed = True
 
-          # 2. Sync GitHub Releases in App catalog
           cat_path = "data/catalog.json"
           if os.path.exists(cat_path):
               with open(cat_path, "r", encoding="utf-8") as f:
@@ -85,12 +83,15 @@ jobs:
                   if not slug or "/" not in slug:
                       continue
                   try:
-                      rel = json.loads(fetch_text(f"https://api.github.com/repos/{slug}/releases/latest", gh_headers))
+                      rels = json.loads(fetch_text(f"https://api.github.com/repos/{slug}/releases?per_page=15", gh_headers))
+                      rel = next((r for r in rels if not str(r.get("tag_name", "")).lower().startswith("rk-up")), None)
+                      if not rel:
+                          continue
                       tag = (rel.get("tag_name") or "").strip()
                       if not tag or tag == app.get("version"):
                           continue
                       assets = rel.get("assets") or []
-                      pick = next((a for a in assets if str(a.get("name", "")).lower().endswith(".apk")), assets[0] if assets else None)
+                      pick = next((a for a in assets if str(a.get("name", "")).lower().endswith(".apk") and a.get("size", 0) > 51200), None)
                       if not pick:
                           continue
                       old_vers = list(app.get("versions") or [])[:8]

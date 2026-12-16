@@ -1,8 +1,9 @@
-const CACHE_NAME = "rk-hub-v11";
+const CACHE_NAME = "rk-hub-v12";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
   "./manifest.json",
+  "./assets/logo.svg",
   "./css/store.css",
   "./js/icons.js",
   "./js/ui.js",

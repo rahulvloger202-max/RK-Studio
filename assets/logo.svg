@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="110" fill="#0A1931"/>
+  <g transform="translate(51.2, 0) scale(0.8)">
+    <g transform="translate(0,-10)">
+      <polygon points="256,60 330,110 380,80 360,160 420,170 370,230 410,280 350,290 360,360 300,340 280,410 256,360 232,410 212,340 152,360 162,290 102,280 142,230 92,170 152,160 132,80 182,110" fill="#2D8CFF"/>
+      <polygon points="256,60 330,110 380,80 360,160 420,170 370,230 410,280 350,290 360,360 300,340 280,410 256,360" fill="#5AB0FF" opacity="0.7"/>
+      <polygon points="256,140 310,180 300,260 256,300 212,260 202,180" fill="#FFFFFF"/>
+      <polygon points="180,150 160,110 210,145" fill="#EAF6FF"/>
+      <polygon points="332,150 352,110 302,145" fill="#EAF6FF"/>
+      <polygon points="228,210 250,205 245,225 230,225" fill="#0A1931"/>
+      <polygon points="284,210 262,205 267,225 282,225" fill="#0A1931"/>
+      <polygon points="256,250 240,240 272,240" fill="#0A1931"/>
+      <polygon points="256,250 256,275 240,285 256,270 272,285" fill="#0A1931"/>
+    </g>
+    <text x="256" y="505" font-family="Arial, sans-serif" font-size="72" font-weight="900" fill="white" text-anchor="middle" letter-spacing="8">RK</text>
+    <rect x="166" y="530" width="60" height="10" rx="5" fill="#FF9933"/>
+    <rect x="226" y="530" width="60" height="10" rx="5" fill="#FFFFFF"/>
+    <rect x="286" y="530" width="60" height="10" rx="5" fill="#138808"/>
+    <text x="256" y="590" font-family="Arial, sans-serif" font-size="24" font-weight="700" fill="#5AB0FF" text-anchor="middle" letter-spacing="6">RK-STUDIO</text>
+  </g>
+</svg>
