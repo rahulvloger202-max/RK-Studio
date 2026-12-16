@@ -1,22 +1,29 @@
 {
-  "updatedAt": "2026-12-16T00:00:00Z",
+  "updatedAt": "2026-12-16T12:42:10Z",
   "apps": [
     {
       "id": "primx-ide",
       "name": "PrimX-IDE",
-      "version": "v6.1",
+      "version": "rk-up-1797141468675-e22f",
       "category": "IDEs",
       "fileType": "APK",
-      "size": "31.3 MB",
+      "size": "0.00 MB",
       "featured": true,
       "iconUrl": "builtin:primx",
       "sha256": "",
-      "downloadUrl": "https://github.com/rahulvloger202-max/RK-Studio/releases",
+      "downloadUrl": "https://github.com/rahulvloger202-max/RK-Studio/releases/download/rk-up-1797141468675-e22f/1797141468674_rk-test.txt",
       "githubRepo": "rahulvloger202-max/RK-Studio",
       "description": "On-device Android Studio clone with Canvas code editor, ECJ/AAPT2/D8 APK builder, and PRoot terminal.",
-      "changelog": "Public v6.1 release hosted on GitHub Releases.",
-      "updatedAt": "2026-12-10T00:00:00Z",
-      "versions": []
+      "changelog": "Uploaded via RK Studio Dev Master API",
+      "updatedAt": "2026-12-13T05:57:50Z",
+      "versions": [
+        {
+          "version": "v6.1",
+          "size": "31.3 MB",
+          "downloadUrl": "https://github.com/rahulvloger202-max/RK-Studio/releases",
+          "updatedAt": "2026-12-10T00:00:00Z"
+        }
+      ]
     },
     {
       "id": "rk-upload-cli",
