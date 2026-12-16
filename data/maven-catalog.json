@@ -1,17 +1,17 @@
 {
-  "updatedAt": "2026-12-16T12:42:10Z",
+  "updatedAt": "2026-12-16T23:38:43Z",
   "packages": [
     {
       "id": "androidx-core",
       "name": "AndroidX Core",
       "group": "androidx.core",
       "artifact": "core",
-      "version": "1.19.1",
+      "version": "1.20.0",
       "repo": "google",
       "packaging": "aar",
       "category": "AndroidX",
       "description": "Backward-compatible Android core APIs and Jetpack utilities.",
-      "updatedAt": "2026-12-16T12:42:10Z"
+      "updatedAt": "2026-12-16T23:38:43Z"
     },
     {
       "id": "androidx-appcompat",
