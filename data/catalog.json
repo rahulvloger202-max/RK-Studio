@@ -1,0 +1,39 @@
+{
+  "updatedAt": "2026-12-16T00:00:00Z",
+  "apps": [
+    {
+      "id": "primx-ide",
+      "name": "PrimX-IDE",
+      "version": "v6.1",
+      "category": "IDEs",
+      "fileType": "APK",
+      "size": "31.3 MB",
+      "featured": true,
+      "iconUrl": "builtin:primx",
+      "sha256": "",
+      "downloadUrl": "https://github.com/rahulvloger202-max/RK-Studio/releases",
+      "githubRepo": "rahulvloger202-max/RK-Studio",
+      "description": "On-device Android Studio clone with Canvas code editor, ECJ/AAPT2/D8 APK builder, and PRoot terminal.",
+      "changelog": "Public v6.1 release hosted on GitHub Releases.",
+      "updatedAt": "2026-12-10T00:00:00Z",
+      "versions": []
+    },
+    {
+      "id": "rk-upload-cli",
+      "name": "RK Upload CLI",
+      "version": "v2.0",
+      "category": "Scripts",
+      "fileType": "SCRIPT",
+      "size": "4 KB",
+      "featured": false,
+      "iconUrl": "",
+      "sha256": "",
+      "downloadUrl": "https://raw.githubusercontent.com/rahulvloger202-max/RK-Studio/main/rk-upload.sh",
+      "githubRepo": "",
+      "description": "Termux uploader script to push APKs up to 2 GB to GitHub Releases and auto-update catalog.json.",
+      "changelog": "Added automatic catalog.json sync and git remote detection.",
+      "updatedAt": "2026-12-16T00:00:00Z",
+      "versions": []
+    }
+  ]
+}

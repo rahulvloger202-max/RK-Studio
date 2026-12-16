@@ -1,54 +1,49 @@
-const CACHE_NAME = "rk-studio-dev-v9";
+const CACHE_NAME = "rk-hub-v10";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
   "./manifest.json",
-  "./css/style.css",
-  "./js/firebase-config.js",
+  "./css/store.css",
   "./js/icons.js",
   "./js/ui.js",
   "./js/github-engine.js",
-  "./js/edge-client.js",
-  "./js/db.js",
-  "./js/extras.js",
-  "./js/codebase.js",
-  "./js/dev-tokens.js",
-  "./js/cloud-hub.js",
-  "./js/studio-modals.js",
-  "./js/app.js"
+  "./js/maven.js",
+  "./js/store.js",
+  "./data/catalog.json",
+  "./data/maven-catalog.json"
 ];
 
 self.addEventListener("install", (ev) => {
-    ev.waitUntil(
+  ev.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS)).catch(() => {})
-    );
-    self.skipWaiting();
+  );
+  self.skipWaiting();
 });
 
 self.addEventListener("activate", (ev) => {
-    ev.waitUntil(
+  ev.waitUntil(
     caches.keys().then((keys) =>
-    Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
     )
-    );
-    self.clients.claim();
+  );
+  self.clients.claim();
 });
 
 self.addEventListener("fetch", (ev) => {
-    const req = ev.request;
-    if (req.method !== "GET") return;
-    const url = new URL(req.url);
-    if (url.origin !== self.location.origin) return;
+  const req = ev.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
 
-    ev.respondWith(
+  ev.respondWith(
     fetch(req)
-    .then((res) => {
+      .then((res) => {
         if (res && res.status === 200) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
         }
         return res;
-    })
-    .catch(() => caches.match(req))
-    );
+      })
+      .catch(() => caches.match(req))
+  );
 });

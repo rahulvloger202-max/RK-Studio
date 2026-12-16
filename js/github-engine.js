@@ -1,91 +1,172 @@
 window.RKGithub = (function () {
-  const LS_GH = "rk_studio_github_v1";
-  const MAX_DIRECT_BYTES = 24 * 1024 * 1024;
+  "use strict";
+
+  const LS_KEY = "rk_hub_gh_v2";
+  const DEFAULT_OWNER = "rahulvloger202-max";
+  const DEFAULT_REPO = "RK-Studio";
+  const MAX_DIRECT_REPO_BYTES = 20 * 1024 * 1024;
 
   function loadConfig() {
     try {
-      const raw = localStorage.getItem(LS_GH);
-      return raw ? JSON.parse(raw) : { token: "", owner: "", repo: "RK-Studio", avatar: "", connected: false };
+      const raw = localStorage.getItem(LS_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return {
+        token: parsed.token || "",
+        owner: parsed.owner || DEFAULT_OWNER,
+        repo: parsed.repo || DEFAULT_REPO,
+        branch: parsed.branch || "main",
+        connected: Boolean(parsed.token && parsed.owner && parsed.repo)
+      };
     } catch (e) {
-      return { token: "", owner: "", repo: "RK-Studio", avatar: "", connected: false };
+      return { token: "", owner: DEFAULT_OWNER, repo: DEFAULT_REPO, branch: "main", connected: false };
     }
   }
 
   function saveConfig(cfg) {
-    try {
-      localStorage.setItem(LS_GH, JSON.stringify(cfg));
-    } catch (e) {
-      // Ignore storage errors
-    }
+    try { localStorage.setItem(LS_KEY, JSON.stringify(cfg)); } catch (e) {}
   }
 
   function clearConfig() {
-    localStorage.removeItem(LS_GH);
+    try { localStorage.removeItem(LS_KEY); } catch (e) {}
   }
 
-  function formatBytes(bytes) {
-    const n = Number(bytes || 0);
-    if (!n) return "Unknown";
-    if (n < 1024 * 1024) return Math.max(1, Math.round(n / 1024)) + " KB";
-    return (n / (1024 * 1024)).toFixed(1) + " MB";
-  }
-
-  function ghHeaders(token) {
-    const h = {
-      Accept: "application/vnd.github+json"
-    };
+  function headers(token) {
+    const h = { Accept: "application/vnd.github+json" };
     if (token) h.Authorization = "Bearer " + token;
     return h;
   }
 
-  async function verifyAndSetup(token, repoName) {
-    const cleanToken = String(token || "").trim();
-    const cleanRepo = String(repoName || "RK-Studio").trim().replace(/[^a-zA-Z0-9._-]/g, "-");
-    if (!cleanToken) throw new Error("GitHub token enter karo.");
-
-    const userRes = await fetch("https://api.github.com/user", {
-      headers: ghHeaders(cleanToken)
-    });
-    if (!userRes.ok) {
-      throw new Error("Invalid GitHub token ya network error (" + userRes.status + ").");
+  function textToBase64(text) {
+    const bytes = new TextEncoder().encode(String(text || ""));
+    let bin = "";
+    for (let i = 0; i < bytes.length; i += 8192) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
     }
-    const user = await userRes.json();
+    return btoa(bin);
+  }
+
+  function base64ToText(b64) {
+    const bin = atob(String(b64 || "").replace(/\s/g, ""));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder("utf-8").decode(bytes);
+  }
+
+  function fileToBase64(file) {
+    return new Promise(function (resolve, reject) {
+      const r = new FileReader();
+      r.onload = function () {
+        const s = String(r.result || "");
+        const idx = s.indexOf(",");
+        resolve(idx >= 0 ? s.slice(idx + 1) : s);
+      };
+      r.onerror = function () { reject(new Error("File read error.")); };
+      r.readAsDataURL(file);
+    });
+  }
+
+  async function verifyAndConnect(token, repoName, branchName) {
+    const cleanToken = String(token || "").trim();
+    const cleanRepo = String(repoName || DEFAULT_REPO).trim().replace(/[^a-zA-Z0-9._-]/g, "-");
+    const cleanBranch = String(branchName || "main").trim() || "main";
+    if (!cleanToken) throw new Error("GitHub Personal Access Token daalo.");
+
+    const uRes = await fetch("https://api.github.com/user", { headers: headers(cleanToken) });
+    if (!uRes.ok) throw new Error("Invalid GitHub token (" + uRes.status + ").");
+    const user = await uRes.json();
     const owner = user.login;
 
-    const repoRes = await fetch("https://api.github.com/repos/" + encodeURIComponent(owner) + "/" + encodeURIComponent(cleanRepo), {
-      headers: ghHeaders(cleanToken)
+    const rRes = await fetch("https://api.github.com/repos/" + encodeURIComponent(owner) + "/" + encodeURIComponent(cleanRepo), {
+      headers: headers(cleanToken)
     });
+    if (!rRes.ok) throw new Error("Repo '" + owner + "/" + cleanRepo + "' access nahi hua (" + rRes.status + ").");
+    const rInfo = await rRes.json();
 
-    let repoCreated = false;
-    if (repoRes.status === 404) {
-      const createRes = await fetch("https://api.github.com/user/repos", {
-        method: "POST",
-        headers: Object.assign({ "Content-Type": "application/json" }, ghHeaders(cleanToken)),
-        body: JSON.stringify({
-          name: cleanRepo,
-          description: "RK-Studio Public App & Tool Releases Hub",
-          private: false,
-          auto_init: true
-        })
-      });
-      if (!createRes.ok) {
-        const errBody = await createRes.json().catch(function () { return {}; });
-        throw new Error(errBody.message || "Repo create nahi ho paya. Token mein 'repo' permission check karo.");
-      }
-      repoCreated = true;
-    } else if (!repoRes.ok) {
-      throw new Error("Repo access error (" + repoRes.status + ").");
-    }
-
-    const saved = {
+    const cfg = {
       token: cleanToken,
       owner: owner,
       repo: cleanRepo,
-      avatar: user.avatar_url || "",
+      branch: rInfo.default_branch || cleanBranch,
       connected: true
     };
-    saveConfig(saved);
-    return Object.assign({ repoCreated: repoCreated }, saved);
+    saveConfig(cfg);
+    return cfg;
+  }
+
+  async function upsertRepoFile(path, base64Content, commitMsg) {
+    const cfg = loadConfig();
+    if (!cfg.connected) throw new Error("Pehle Admin -> GitHub Owner Key connect karo.");
+
+    const url = "https://api.github.com/repos/" + encodeURIComponent(cfg.owner) + "/" + encodeURIComponent(cfg.repo) + "/contents/" + path;
+    let sha = "";
+    const cur = await fetch(url + "?ref=" + encodeURIComponent(cfg.branch), { headers: headers(cfg.token) });
+    if (cur.ok) {
+      const data = await cur.json();
+      sha = data.sha || "";
+    }
+
+    const body = {
+      message: commitMsg || ("Update " + path),
+      content: base64Content,
+      branch: cfg.branch
+    };
+    if (sha) body.sha = sha;
+
+    const put = await fetch(url, {
+      method: "PUT",
+      headers: Object.assign({ "Content-Type": "application/json" }, headers(cfg.token)),
+      body: JSON.stringify(body)
+    });
+    if (!put.ok) {
+      const err = await put.json().catch(function () { return {}; });
+      throw new Error(err.message || ("GitHub write error (" + put.status + ")."));
+    }
+    const out = await put.json();
+    return {
+      downloadUrl: (out.content && out.content.download_url) || ("https://raw.githubusercontent.com/" + cfg.owner + "/" + cfg.repo + "/" + cfg.branch + "/" + path),
+      sha: out.content ? out.content.sha : ""
+    };
+  }
+
+  async function readCatalogFromGitHub() {
+    const cfg = loadConfig();
+    if (!cfg.connected) throw new Error("GitHub token connected nahi hai.");
+    const url = "https://api.github.com/repos/" + encodeURIComponent(cfg.owner) + "/" + encodeURIComponent(cfg.repo) + "/contents/data/catalog.json?ref=" + encodeURIComponent(cfg.branch);
+    const res = await fetch(url, { headers: headers(cfg.token) });
+    if (res.status === 404) return { updatedAt: new Date().toISOString(), apps: [] };
+    if (!res.ok) throw new Error("Catalog read failed (" + res.status + ").");
+    const json = await res.json();
+    return JSON.parse(base64ToText(json.content || ""));
+  }
+
+  async function saveCatalogToGitHub(catalogObj, message) {
+    const clean = Object.assign({}, catalogObj, { updatedAt: new Date().toISOString() });
+    const b64 = textToBase64(JSON.stringify(clean, null, 2) + "\n");
+    return upsertRepoFile("data/catalog.json", b64, message || "Update RK Studio Hub catalog.json");
+  }
+
+  async function uploadPackageFile(file, versionTag, onStatus) {
+    const cfg = loadConfig();
+    if (!cfg.connected) throw new Error("Upload ke liye pehle GitHub Owner Key connect karo.");
+
+    const safeTag = String(versionTag || "v1.0").trim().replace(/[^a-zA-Z0-9._-]/g, "-");
+    const safeName = String(file.name || "tool.bin").replace(/[^a-zA-Z0-9._-]/g, "_");
+    const sizeText = RKUI.formatBytes(file.size);
+
+    if (file.size > MAX_DIRECT_REPO_BYTES) {
+      return {
+        useTermux: true,
+        size: sizeText,
+        command: 'bash rk-upload.sh "' + file.name + '" "' + safeTag + '"'
+      };
+    }
+
+    if (onStatus) onStatus("Encoding " + safeName + " (" + sizeText + ")...");
+    const b64 = await fileToBase64(file);
+    const path = "uploads/" + safeTag + "/" + Date.now() + "_" + safeName;
+    if (onStatus) onStatus("Uploading directly to GitHub...");
+    const res = await upsertRepoFile(path, b64, "Upload " + safeName + " (" + safeTag + ")");
+    return { useTermux: false, size: sizeText, downloadUrl: res.downloadUrl };
   }
 
   async function fetchLatestRelease(repoSlug) {
@@ -94,171 +175,54 @@ window.RKGithub = (function () {
       .replace(/\.git$/i, "")
       .replace(/\/+$/, "");
     const parts = clean.split("/").filter(Boolean);
-    if (parts.length < 2) throw new Error("Format aisa likho: username/repo");
+    if (parts.length < 2) throw new Error("Format aisa daalo: username/repo");
 
     const owner = parts[0];
     const repo = parts[1];
     const cfg = loadConfig();
-    const headers = ghHeaders(cfg.token || "");
+    const hdr = headers(cfg.token || "");
 
-    let res = await fetch("https://api.github.com/repos/" + encodeURIComponent(owner) + "/" + encodeURIComponent(repo) + "/releases/latest", { headers: headers });
+    let res = await fetch("https://api.github.com/repos/" + encodeURIComponent(owner) + "/" + encodeURIComponent(repo) + "/releases/latest", { headers: hdr });
     if (res.status === 404) {
-      const listRes = await fetch("https://api.github.com/repos/" + encodeURIComponent(owner) + "/" + encodeURIComponent(repo) + "/releases?per_page=1", { headers: headers });
-      if (!listRes.ok) throw new Error("Is repo par koi public release nahi mili.");
+      const listRes = await fetch("https://api.github.com/repos/" + encodeURIComponent(owner) + "/" + encodeURIComponent(repo) + "/releases?per_page=1", { headers: hdr });
+      if (!listRes.ok) throw new Error("Koi public release nahi mili.");
       const arr = await listRes.json();
-      if (!arr || !arr.length) throw new Error("Is repo par koi release available nahi hai.");
-      return parseReleaseData(arr[0], owner, repo);
+      if (!arr || !arr.length) throw new Error("Is repo par koi release nahi hai.");
+      return mapRelease(arr[0], owner, repo);
     }
     if (!res.ok) throw new Error("GitHub API error (" + res.status + ").");
-    const rel = await res.json();
-    return parseReleaseData(rel, owner, repo);
+    return mapRelease(await res.json(), owner, repo);
   }
 
-  function parseReleaseData(rel, owner, repo) {
+  function mapRelease(rel, owner, repo) {
     const assets = Array.isArray(rel.assets) ? rel.assets : [];
-    const apk = assets.find(function (a) { return /\.apk$/i.test(a.name || ""); }) || assets[0] || null;
-    const fileName = apk ? apk.name : "";
+    const pick = assets.find(function (a) { return /\.apk$/i.test(a.name || ""); }) || assets[0] || null;
+    const fname = pick ? pick.name : "";
     let fileType = "ZIP";
-    if (/\.apk$/i.test(fileName)) fileType = "APK";
-    else if (/\.sh$/i.test(fileName)) fileType = "SCRIPT";
-    else if (/\.jar$/i.test(fileName)) fileType = "JAR";
-    else if (apk && !/\.zip$/i.test(fileName)) fileType = "BIN";
-
+    if (/\.apk$/i.test(fname)) fileType = "APK";
+    else if (/\.jar$/i.test(fname)) fileType = "JAR";
+    else if (/\.sh$/i.test(fname)) fileType = "SCRIPT";
     return {
       repoSlug: owner + "/" + repo,
       name: rel.name || repo,
       version: rel.tag_name || "v1.0",
-      size: apk ? formatBytes(apk.size) : "Unknown",
+      size: pick ? RKUI.formatBytes(pick.size) : "Release",
       fileType: fileType,
-      downloadUrl: apk ? apk.browser_download_url : rel.html_url,
+      downloadUrl: pick ? pick.browser_download_url : rel.html_url,
       changelog: (rel.body || "").trim() || ("GitHub Release " + (rel.tag_name || "")),
-      releasePageUrl: rel.html_url
+      updatedAt: rel.published_at || new Date().toISOString()
     };
-  }
-
-  function fileToBase64(file) {
-    return new Promise(function (resolve, reject) {
-      const reader = new FileReader();
-      reader.onload = function () {
-        const result = String(reader.result || "");
-        const idx = result.indexOf(",");
-        resolve(idx >= 0 ? result.slice(idx + 1) : result);
-      };
-      reader.onerror = function () {
-        reject(new Error("File read nahi ho payi."));
-      };
-      reader.readAsDataURL(file);
-    });
-  }
-
-  function textToBase64(text) {
-    const bytes = new TextEncoder().encode(String(text || ""));
-    let binary = "";
-    for (let i = 0; i < bytes.length; i++) {
-      binary += String.fromCharCode(bytes[i]);
-    }
-    return btoa(binary);
-  }
-
-  async function upsertRepoFile(path, base64Content, commitMsg) {
-    const cfg = loadConfig();
-    if (!cfg.connected || !cfg.token || !cfg.owner || !cfg.repo) {
-      throw new Error("Pehle Cloud & Keys Hub mein apna GitHub Token connect karo.");
-    }
-
-    const endpoint = "https://api.github.com/repos/" + encodeURIComponent(cfg.owner) + "/" + encodeURIComponent(cfg.repo) + "/contents/" + path;
-    let existingSha = null;
-
-    const checkRes = await fetch(endpoint, { headers: ghHeaders(cfg.token) });
-    if (checkRes.ok) {
-      const info = await checkRes.json();
-      if (info && info.sha) existingSha = info.sha;
-    }
-
-    const payload = {
-      message: commitMsg || ("RK-Studio upload: " + path),
-      content: base64Content
-    };
-    if (existingSha) payload.sha = existingSha;
-
-    const putRes = await fetch(endpoint, {
-      method: "PUT",
-      headers: Object.assign({ "Content-Type": "application/json" }, ghHeaders(cfg.token)),
-      body: JSON.stringify(payload)
-    });
-
-    if (!putRes.ok) {
-      const errData = await putRes.json().catch(function () { return {}; });
-      throw new Error(errData.message || "GitHub upload fail hua (" + putRes.status + ").");
-    }
-
-    const out = await putRes.json();
-    const downloadUrl = (out.content && out.content.download_url)
-      ? out.content.download_url
-      : ("https://raw.githubusercontent.com/" + cfg.owner + "/" + cfg.repo + "/main/" + path);
-    return { downloadUrl: downloadUrl, htmlUrl: out.content ? out.content.html_url : "" };
-  }
-
-  async function uploadReleaseFile(file, versionTag, onStatus) {
-    const cfg = loadConfig();
-    if (!cfg.connected || !cfg.token) {
-      throw new Error("Direct upload ke liye Cloud & Keys Hub mein GitHub Token connect karo.");
-    }
-
-    const safeTag = String(versionTag || "v1.0").trim().replace(/[^a-zA-Z0-9._-]/g, "-");
-    const safeName = String(file.name || "package.bin").replace(/[^a-zA-Z0-9._-]/g, "_");
-    const sizeText = formatBytes(file.size);
-
-    if (file.size > MAX_DIRECT_BYTES) {
-      if (onStatus) onStatus("Large file (" + sizeText + ") — GitHub Release tag create ho raha hai...");
-      const relRes = await fetch("https://api.github.com/repos/" + encodeURIComponent(cfg.owner) + "/" + encodeURIComponent(cfg.repo) + "/releases", {
-        method: "POST",
-        headers: Object.assign({ "Content-Type": "application/json" }, ghHeaders(cfg.token)),
-        body: JSON.stringify({
-          tag_name: safeTag + "-" + Date.now().toString().slice(-4),
-          name: safeName + " (" + safeTag + ")",
-          body: "Created via RK-Studio Developer Hub",
-          draft: false
-        })
-      });
-      if (!relRes.ok) {
-        const e = await relRes.json().catch(function () { return {}; });
-        throw new Error(e.message || "GitHub Release create nahi ho paya.");
-      }
-      const relData = await relRes.json();
-      return {
-        largeFile: true,
-        size: sizeText,
-        releaseEditUrl: relData.html_url ? relData.html_url.replace("/releases/tag/", "/releases/edit/") : "",
-        releaseUrl: relData.html_url || ""
-      };
-    }
-
-    if (onStatus) onStatus("File encode ho rahi hai (" + sizeText + ")...");
-    const b64 = await fileToBase64(file);
-    const repoPath = "uploads/" + safeTag + "/" + Date.now() + "_" + safeName;
-
-    if (onStatus) onStatus("GitHub repo par direct upload chal raha hai...");
-    const uploaded = await upsertRepoFile(repoPath, b64, "Upload " + safeName + " (" + safeTag + ") via RK-Studio");
-    return {
-      largeFile: false,
-      size: sizeText,
-      downloadUrl: uploaded.downloadUrl
-    };
-  }
-
-  async function pushFirebaseConfigToRepo(configJsText) {
-    const b64 = textToBase64(configJsText);
-    return upsertRepoFile("js/firebase-config.js", b64, "Update live Firebase config from RK-Studio Cloud Hub");
   }
 
   return {
+    DEFAULT_OWNER: DEFAULT_OWNER,
+    DEFAULT_REPO: DEFAULT_REPO,
     loadConfig: loadConfig,
     clearConfig: clearConfig,
-    formatBytes: formatBytes,
-    verifyAndSetup: verifyAndSetup,
-    fetchLatestRelease: fetchLatestRelease,
-    uploadReleaseFile: uploadReleaseFile,
-    pushFirebaseConfigToRepo: pushFirebaseConfigToRepo
+    verifyAndConnect: verifyAndConnect,
+    readCatalogFromGitHub: readCatalogFromGitHub,
+    saveCatalogToGitHub: saveCatalogToGitHub,
+    uploadPackageFile: uploadPackageFile,
+    fetchLatestRelease: fetchLatestRelease
   };
 })();

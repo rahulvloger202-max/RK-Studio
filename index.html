@@ -1,153 +1,188 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="dark">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <meta name="theme-color" content="#080D1A" />
-  <meta name="description" content="RK Studio Dev — Open developer hub and app store for Android APKs, IDEs, compilers, Termux scripts, and live web tools." />
-  <title>RK Studio Dev — Developer Hub &amp; App Store</title>
-  <link rel="icon" type="image/png" href="assets/logo.png" />
-  <link rel="apple-touch-icon" href="assets/logo.png" />
-  <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="css/style.css" />
-  <link rel="stylesheet" href="css/theme-pro.css" />
-</head>
-<body>
-  <div class="brand-glow-line"></div>
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+        <title>RK Studio Hub — APKs, Dev Tools &amp; Maven Repository</title>
+        <meta name="description" content="Direct GitHub-hosted APKs, developer tools, and auto-updated Maven repository downloads." />
+        <meta name="theme-color" content="#080D1A" />
+        <link rel="manifest" href="./manifest.json" />
+        <link rel="stylesheet" href="./css/store.css" />
+    </head>
+    <body>
+        <div class="brand-line"></div>
+        <div id="toastRoot" class="toast-stack" aria-live="polite"></div>
+        <div id="modalRoot"></div>
 
-  <header class="topbar">
-    <div class="container topbar-inner">
-      <div class="brand-wrap" id="brandHomeBtn" role="button" tabindex="0">
-        <div class="brand-logo" id="brandLogoSlot"></div>
-        <span class="brand-title">RK Studio Dev</span>
-      </div>
+        <header class="topbar">
+            <div class="container">
+                <div class="topbar-row">
+                    <div class="brand-group" id="brandHomeBtn" role="button" tabindex="0">
+                        <div class="brand-mark" aria-hidden="true">
+                            <svg viewBox="0 0 32 32" fill="none">
+                                <polygon points="16,2 28,9 28,23 16,30 4,23 4,9" stroke="#2563EB" stroke-width="2.4" fill="#0B1325" />
+                                <path d="M9.5 11.5L12.8 8.2L16 10.6L19.2 8.2L22.5 11.5" stroke="#FF6B1A" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
+                                <text x="16" y="22.5" text-anchor="middle" fill="#FFFFFF" font-family="system-ui,sans-serif" font-weight="900" font-size="10.5">RK</text>
+                            </svg>
+                        </div>
+                        <div class="brand-text">
+                            <strong>RK Studio Hub</strong>
+                            <span>GitHub + Maven CDN</span>
+                        </div>
+                    </div>
 
-      <nav class="desktop-nav" id="desktopNav" aria-label="Desktop navigation"></nav>
+                    <div class="header-actions">
+                        <button type="button" class="icon-btn" id="themeToggleBtn" title="Toggle Theme" aria-label="Toggle Theme"></button>
+                        <button type="button" class="owner-pill" id="ownerLockBtn" title="Owner GitHub Publisher">
+                            <span id="ownerLockIcon"></span>
+                            <span id="ownerLockLabel">Admin</span>
+                        </button>
+                    </div>
+                </div>
 
-      <div class="topbar-actions">
-        <button class="icon-circle-btn" id="guideTopBtn" type="button" aria-label="Install Guide"></button>
-        <button class="icon-circle-btn" id="searchToggleBtn" type="button" aria-label="Search"></button>
-        <button class="btn btn-primary profile-pill" id="authActionBtn" type="button"></button>
-      </div>
-    </div>
+                <div class="search-wrap">
+                    <div class="search-box">
+                        <span class="search-ico" id="searchIconSlot"></span>
+                        <input type="search" id="globalSearch" placeholder="Search APKs, tools, or Maven libraries (e.g. okhttp, androidx, ecj)..." autocomplete="off" />
+                        <button type="button" class="clear-btn hidden" id="clearSearchBtn" aria-label="Clear search"></button>
+                    </div>
+                </div>
 
-    <div class="search-drawer hidden" id="searchDrawer">
-      <div class="container">
-        <div class="search-box">
-          <span class="search-icon" id="searchIconSlot"></span>
-          <input type="text" id="searchInput" placeholder="Search apps, compilers, scripts, developers..." autocomplete="off" />
-          <button class="icon-clear-btn hidden" id="clearSearchBtn" type="button" aria-label="Clear search"></button>
+                <nav class="tab-bar" aria-label="Main Sections">
+                    <button type="button" class="nav-tab active" data-tab="store">
+                        <span class="tab-ico" data-ico="download"></span>
+                        <span>Apps &amp; Tools</span>
+                        <em class="tab-badge" id="tabCountStore">0</em>
+                    </button>
+                    <button type="button" class="nav-tab" data-tab="maven">
+                        <span class="tab-ico" data-ico="layers"></span>
+                        <span>Maven Hub</span>
+                        <em class="tab-badge" id="tabCountMaven">0</em>
+                    </button>
+                    <button type="button" class="nav-tab" data-tab="updates">
+                        <span class="tab-ico" data-ico="sync"></span>
+                        <span>Latest</span>
+                        <em class="tab-badge" id="tabCountUpdates">0</em>
+                    </button>
+                </nav>
+            </div>
+        </header>
+
+        <main class="container main-content">
+            <section class="stats-strip">
+                <div class="stat-tile">
+                    <span class="stat-label">APPS &amp; TOOLS</span>
+                    <strong class="stat-val" id="statAppsCount">0</strong>
+                </div>
+                <div class="stat-tile">
+                    <span class="stat-label">MAVEN PACKAGES</span>
+                    <strong class="stat-val" id="statMavenCount">0</strong>
+                </div>
+                <div class="stat-tile">
+                    <span class="stat-label">LAST SYNC</span>
+                    <strong class="stat-val" id="statLastSync">Live</strong>
+                </div>
+            </section>
+
+            <!-- TAB 1: APPS & TOOLS STORE -->
+            <section id="panel-store" class="tab-panel active">
+                <div class="chip-strip" id="storeCatStrip">
+                    <button type="button" class="chip active" data-cat="All">All</button>
+                    <button type="button" class="chip" data-cat="IDEs">IDEs</button>
+                    <button type="button" class="chip" data-cat="APKs">APKs</button>
+                    <button type="button" class="chip" data-cat="Compilers">Compilers</button>
+                    <button type="button" class="chip" data-cat="Termux">Termux</button>
+                    <button type="button" class="chip" data-cat="Tools">Tools</button>
+                    <button type="button" class="chip" data-cat="Scripts">Scripts</button>
+                </div>
+                <div id="storeGrid" class="cards-grid"></div>
+            </section>
+
+            <!-- TAB 2: MAVEN REPOSITORY HUB -->
+            <section id="panel-maven" class="tab-panel">
+                <div class="resolver-card">
+                    <div class="resolver-head">
+                        <div>
+                            <h2>Direct Maven Package Downloader</h2>
+                            <p>Search Maven Central live or paste any <code>groupId:artifactId[:version]</code> for direct JAR/AAR/POM CDN links.</p>
+                        </div>
+                        <span class="pill-badge ok">Direct CDN</span>
+                    </div>
+                    <div class="resolver-row">
+                        <input type="text" id="mvnCoordInput" class="mono-in" placeholder="e.g. com.squareup.okhttp3:okhttp or androidx.core:core:1.15.0" />
+                        <select id="mvnRepoSelect">
+                            <option value="central">Maven Central</option>
+                            <option value="google">Google Maven</option>
+                            <option value="jitpack">JitPack</option>
+                        </select>
+                        <select id="mvnExtSelect">
+                            <option value="jar">.jar</option>
+                            <option value="aar">.aar</option>
+                            <option value="pom">.pom</option>
+                        </select>
+                        <button type="button" class="btn btn-primary" id="mvnSearchBtn">Resolve</button>
+                    </div>
+                    <div id="mvnResolverResult" class="resolver-out hidden"></div>
+                </div>
+
+                <div class="chip-strip" id="mvnCatStrip">
+                    <button type="button" class="chip active" data-mcat="All">All</button>
+                    <button type="button" class="chip" data-mcat="AndroidX">AndroidX</button>
+                    <button type="button" class="chip" data-mcat="Compilers">Compilers &amp; DEX</button>
+                    <button type="button" class="chip" data-mcat="Networking">Networking</button>
+                    <button type="button" class="chip" data-mcat="Kotlin">Kotlin &amp; UI</button>
+                    <button type="button" class="chip" data-mcat="Utils">JSON &amp; Utils</button>
+                </div>
+                <div id="mavenGrid" class="cards-grid"></div>
+            </section>
+
+            <!-- TAB 3: LATEST UPDATES FEED -->
+            <section id="panel-updates" class="tab-panel">
+                <div class="section-bar">
+                    <div>
+                        <h2>Latest Releases &amp; Tool Updates</h2>
+                        <p>Auto-tracked versions across your GitHub Releases and Maven repositories.</p>
+                    </div>
+                    <button type="button" class="btn btn-secondary" id="updatesSyncBtn">Refresh Feed</button>
+                </div>
+                <div id="updatesFeed" class="updates-list"></div>
+            </section>
+        </main>
+
+        <!-- CIRCULAR FAB HUB -->
+        <div id="fabWrap" class="fab-wrap">
+            <div id="fabMenu" class="fab-menu">
+                <button type="button" class="fab-item" id="fabPublishBtn">
+                    <span data-ico="upload"></span>
+                    <span>Publish APK / Tool</span>
+                </button>
+                <button type="button" class="fab-item" id="fabGithubBtn">
+                    <span data-ico="key"></span>
+                    <span>GitHub Owner Key</span>
+                </button>
+                <button type="button" class="fab-item" id="fabMavenBtn">
+                    <span data-ico="layers"></span>
+                    <span>Maven Downloader</span>
+                </button>
+                <button type="button" class="fab-item" id="fabGuideBtn">
+                    <span data-ico="terminal"></span>
+                    <span>2GB Termux Upload</span>
+                </button>
+            </div>
+            <button type="button" class="circular-fab" id="fabMainBtn" aria-label="Quick Actions"></button>
         </div>
-      </div>
-    </div>
-  </header>
 
-  <main class="container main-content">
-    <section class="hero-card" id="heroSection">
-      <div class="hero-top">
-        <div class="hero-copy">
-          <div class="pill-tag">RK STUDIO DEV HUB</div>
-          <h1>Apps &amp; Dev Tools, Published in Seconds.</h1>
-          <p>Install verified APKs, compilers, Termux scripts, and live web tools directly — simpler than GitHub, built for mobile creators.</p>
-          <div class="action-row hero-links">
-            <a class="btn btn-secondary" id="ytChannelBtn" href="https://www.youtube.com/@rkstudiodev-w4c" target="_blank" rel="noopener noreferrer"></a>
-            <button class="btn btn-primary hidden" id="pwaInstallBtn" type="button"></button>
-          </div>
-        </div>
-        <div class="stats-grid">
-          <div class="stat-box">
-            <span class="stat-value" id="statApps">0</span>
-            <span class="stat-label">RELEASES</span>
-          </div>
-          <div class="stat-box">
-            <span class="stat-value" id="statDownloads">0</span>
-            <span class="stat-label">INSTALLS</span>
-          </div>
-          <div class="stat-box">
-            <span class="stat-value" id="statDevs">0</span>
-            <span class="stat-label">BUILDERS</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="category-strip" id="categoryStrip"></div>
-    </section>
-
-    <section class="spotlight-wrap hidden" id="spotlightSection"></section>
-
-    <div class="dev-banner hidden" id="devFilterBanner">
-      <div class="dev-banner-left">
-        <div class="dev-avatar" id="devAvatarSlot">RK</div>
-        <div>
-          <span class="dev-banner-label">DEVELOPER PROFILE</span>
-          <strong id="devFilterName"></strong>
-          <p class="dev-banner-stats" id="devFilterStats"></p>
-        </div>
-      </div>
-      <div class="action-row" style="margin-top:0;">
-        <button class="btn btn-secondary" id="shareDevBtn" type="button">Share</button>
-        <button class="btn btn-primary" id="clearDevFilterBtn" type="button">All Apps</button>
-      </div>
-    </div>
-
-    <section class="store-section" id="storeFeedSection">
-      <div class="section-head">
-        <h2 id="feedHeading">Explore Releases</h2>
-        <div class="section-right">
-          <select id="sortSelect" class="mini-select" aria-label="Sort">
-            <option value="featured">Featured</option>
-            <option value="downloads">Top Installs</option>
-            <option value="stars">Top Starred</option>
-            <option value="newest">Newest</option>
-          </select>
-          <span class="result-count" id="resultCount">0</span>
-        </div>
-      </div>
-      <div class="apps-grid" id="appsGrid"></div>
-    </section>
-
-    <section class="studio-section hidden" id="myStudioSection"></section>
-  </main>
-
-  <footer class="site-footer">
-    <div class="container footer-grid">
-      <div>
-        <strong class="footer-brand">RK Studio Dev</strong>
-        <p class="footer-copy">Open Developer Hub &amp; App Store by Rahul Kumar.</p>
-      </div>
-      <div class="footer-links">
-        <button type="button" class="footer-link-btn" id="footerAboutBtn">About</button>
-        <button type="button" class="footer-link-btn" id="footerSafetyBtn">Security</button>
-        <button type="button" class="footer-link-btn" id="footerRulesBtn">Rules</button>
-        <a class="footer-link-btn" id="footerYtLink" href="https://www.youtube.com/@rkstudiodev-w4c" target="_blank" rel="noopener noreferrer">YouTube</a>
-      </div>
-    </div>
-  </footer>
-
-  <nav class="bottom-nav" id="bottomNav" aria-label="Main navigation"></nav>
-
-  <div id="fabRoot" class="fab-stack"></div>
-  <div id="modalRoot"></div>
-  <div id="toastRoot" class="toast-stack"></div>
-
-  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
-
-  <script src="js/firebase-config.js"></script>
-  <script src="js/icons.js"></script>
-  <script src="js/ui.js"></script>
-  <script src="js/github-engine.js"></script>
-  <script src="js/edge-client.js"></script>
-  <script src="js/db.js"></script>
-  <script src="js/extras.js"></script>
-  <script src="js/codebase.js"></script>
-  <script src="js/dev-tokens.js"></script>
-  <script src="js/cloud-hub.js"></script>
-  <script src="js/studio-modals.js"></script>
-  <script src="js/app.js"></script>
-  <script src="js/gate-and-polish.js"></script>
-  <script src="js/pro-features.js"></script>
-  <script src="js/master-connect.js"></script>
-</body>
+        <script src="./js/icons.js"></script>
+        <script src="./js/ui.js"></script>
+        <script src="./js/github-engine.js"></script>
+        <script src="./js/maven.js"></script>
+        <script src="./js/store.js"></script>
+        <script>
+            if ("serviceWorker" in navigator) {
+            window.addEventListener("load", function () {
+            navigator.serviceWorker.register("./sw.js").catch(function () {});
+            });
+            }
+        </script>
+    </body>
 </html>

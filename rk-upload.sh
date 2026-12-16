@@ -2,67 +2,132 @@
 set -e
 
 FILE="$1"
-OWNER="rahulvloger202-max"
-REPO="RK-Studio"
+APP_NAME="$2"
+APP_VER="${3:-v1.0}"
+APP_CAT="${4:-APKs}"
 TAG="rk-uploads"
 
 if [ -z "$FILE" ] || [ ! -f "$FILE" ]; then
-  echo "Usage: bash /sdcard/RK-Studio/rk-upload.sh /path/to/file.apk"
+  echo "Usage: bash rk-upload.sh /path/to/file.apk [AppName] [Version] [Category]"
   exit 1
 fi
 
-if ! command -v curl >/dev/null 2>&1; then
-  echo "Error: curl nahi mila."
-  exit 1
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+REMOTE_URL="$(git -C "$SCRIPT_DIR" remote get-url origin 2>/dev/null || true)"
+OWNER="rahulvloger202-max"
+REPO="RK-Studio"
+if [ -n "$REMOTE_URL" ]; then
+  SLUG="$(printf "%s" "$REMOTE_URL" | sed -E 's|.*github\.com[:/]([^/]+/[^/.]+)(\.git)?$|\1|')"
+  if printf "%s" "$SLUG" | grep -q '/'; then
+    OWNER="${SLUG%%/*}"
+    REPO="${SLUG##*/}"
+  fi
 fi
 
-TOKEN=$(grep 'github.com' "$HOME/.git-credentials" 2>/dev/null | head -n 1 | sed -E 's|https://[^:]+:([^@]+)@github\.com.*|\1|')
+TOKEN="${GITHUB_TOKEN:-$(grep 'github.com' "$HOME/.git-credentials" 2>/dev/null | head -n 1 | sed -E 's|https://[^:]+:([^@]+)@github\.com.*|\1|')}"
 if [ -z "$TOKEN" ]; then
-  echo "Error: ~/.git-credentials mein GitHub token nahi mila."
+  echo "Error: GITHUB_TOKEN ya ~/.git-credentials mein GitHub token nahi mila."
   exit 1
 fi
 
-RAW_NAME=$(basename "$FILE")
+RAW_NAME="$(basename "$FILE")"
+[ -z "$APP_NAME" ] && APP_NAME="${RAW_NAME%.*}"
 SAFE_NAME="$(date +%s)_${RAW_NAME//[^a-zA-Z0-9._-]/_}"
-SIZE_MB=$(awk "BEGIN {printf \"%.2f MB\", $(wc -c < "$FILE")/1048576}")
-SHA256=$(sha256sum "$FILE" | awk '{print $1}')
+SIZE_MB="$(awk "BEGIN {printf \"%.2f MB\", $(wc -c < "$FILE")/1048576}")"
+SHA256="$(sha256sum "$FILE" | awk '{print $1}')"
 
-echo "[1/3] Release bucket check ho raha hai..."
-REL_JSON=$(curl -sS -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$OWNER/$REPO/releases/tags/$TAG")
-REL_ID=$(printf "%s" "$REL_JSON" | sed -n 's/.*"id": \([0-9]*\).*/\1/p' | head -n 1)
+EXT_LOWER="$(printf "%s" "${RAW_NAME##*.}" | tr '[:upper:]' '[:lower:]')"
+FILE_TYPE="BIN"
+case "$EXT_LOWER" in
+  apk) FILE_TYPE="APK" ;;
+  zip) FILE_TYPE="ZIP" ;;
+  jar) FILE_TYPE="JAR" ;;
+  sh)  FILE_TYPE="SCRIPT" ;;
+esac
+
+echo "[1/4] Checking GitHub Release bucket ($OWNER/$REPO -> $TAG)..."
+REL_JSON="$(curl -sS -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$OWNER/$REPO/releases/tags/$TAG")"
+REL_ID="$(printf "%s" "$REL_JSON" | sed -n 's/.*"id": \([0-9]*\).*/\1/p' | head -n 1)"
 
 if [ -z "$REL_ID" ]; then
-  echo "[1/3] Naya release bucket ($TAG) bana rahe hain..."
-  REL_JSON=$(curl -sS -X POST -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
-    -d "{\"tag_name\":\"$TAG\",\"name\":\"RK Studio Direct Uploads\",\"body\":\"Direct APK and tool uploads from RK Studio Dev\"}" \
-    "https://api.github.com/repos/$OWNER/$REPO/releases")
-  REL_ID=$(printf "%s" "$REL_JSON" | sed -n 's/.*"id": \([0-9]*\).*/\1/p' | head -n 1)
+  REL_JSON="$(curl -sS -X POST -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
+    -d "{\"tag_name\":\"$TAG\",\"name\":\"RK Hub Direct Uploads\",\"body\":\"Direct APK & tool releases\"}" \
+    "https://api.github.com/repos/$OWNER/$REPO/releases")"
+  REL_ID="$(printf "%s" "$REL_JSON" | sed -n 's/.*"id": \([0-9]*\).*/\1/p' | head -n 1)"
 fi
 
 if [ -z "$REL_ID" ]; then
-  echo "Error: Release bucket create nahi ho saka. Token scope 'repo' check karo."
+  echo "Error: Release bucket create nahi ho saka. Token 'repo' scope check karo."
   exit 1
 fi
 
-echo "[2/3] Uploading $RAW_NAME ($SIZE_MB)..."
-UP_JSON=$(curl --progress-bar -X POST \
+echo "[2/4] Uploading $RAW_NAME ($SIZE_MB) to GitHub Releases..."
+UP_JSON="$(curl --progress-bar -X POST \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/octet-stream" \
   --data-binary @"$FILE" \
-  "https://uploads.github.com/repos/$OWNER/$REPO/releases/$REL_ID/assets?name=$SAFE_NAME")
+  "https://uploads.github.com/repos/$OWNER/$REPO/releases/$REL_ID/assets?name=$SAFE_NAME")"
 
-DL_URL=$(printf "%s" "$UP_JSON" | sed -n 's/.*"browser_download_url": "\([^"]*\)".*/\1/p' | head -n 1)
-
+DL_URL="$(printf "%s" "$UP_JSON" | sed -n 's/.*"browser_download_url": "\([^"]*\)".*/\1/p' | head -n 1)"
 if [ -z "$DL_URL" ]; then
   echo "Upload failed:"
   echo "$UP_JSON"
   exit 1
 fi
 
+CATALOG="$SCRIPT_DIR/data/catalog.json"
+if [ -f "$CATALOG" ] && command -v python3 >/dev/null 2>&1; then
+  echo "[3/4] Updating data/catalog.json..."
+  python3 - "$CATALOG" "$APP_NAME" "$APP_VER" "$APP_CAT" "$FILE_TYPE" "$SIZE_MB" "$SHA256" "$DL_URL" <<'PY'
+import json, re, sys, datetime
+path, name, ver, cat, ftype, size, sha, url = sys.argv[1:9]
+now = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+with open(path, "r", encoding="utf-8") as f:
+    data = json.load(f)
+apps = data.get("apps", [])
+slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "tool"
+idx = next((i for i, a in enumerate(apps) if a.get("id") == slug or a.get("name", "").lower() == name.lower()), -1)
+prev = apps[idx] if idx >= 0 else None
+versions = list(prev.get("versions", []))[:8] if prev else []
+if prev and prev.get("version") != ver and prev.get("downloadUrl"):
+    versions.insert(0, {"version": prev["version"], "size": prev.get("size", ""), "downloadUrl": prev["downloadUrl"], "updatedAt": prev.get("updatedAt", now)})
+entry = {
+    "id": prev["id"] if prev else slug,
+    "name": name,
+    "version": ver,
+    "category": cat,
+    "fileType": ftype,
+    "size": size,
+    "featured": bool(prev.get("featured", False)) if prev else False,
+    "iconUrl": prev.get("iconUrl", "") if prev else "",
+    "sha256": sha,
+    "downloadUrl": url,
+    "githubRepo": prev.get("githubRepo", "") if prev else "",
+    "description": prev.get("description", f"{name} ({ftype}) hosted directly on GitHub Releases.") if prev else f"{name} ({ftype}) hosted directly on GitHub Releases.",
+    "changelog": f"Uploaded {ver} ({size}) via rk-upload.sh",
+    "updatedAt": now,
+    "versions": versions
+}
+if idx >= 0:
+    apps[idx] = entry
+else:
+    apps.insert(0, entry)
+data["updatedAt"] = now
+data["apps"] = apps
+with open(path, "w", encoding="utf-8") as f:
+    json.dump(data, f, indent=2)
+    f.write("\n")
+PY
+  echo "[4/4] Pushing updated catalog.json to GitHub..."
+  git -C "$SCRIPT_DIR" add data/catalog.json && git -C "$SCRIPT_DIR" commit -m "Release $APP_NAME $APP_VER" && git -C "$SCRIPT_DIR" push || echo "Note: Manual git push kar lo."
+else
+  echo "[3/4] python3 ya data/catalog.json nahi mila — Direct URL niche se website Admin mein paste karo."
+fi
+
 echo ""
 echo "========================================="
-echo "[3/3] UPLOAD COMPLETE!"
-echo "File Size : $SIZE_MB"
+echo "UPLOAD COMPLETE!"
+echo "Size      : $SIZE_MB"
 echo "SHA-256   : $SHA256"
 echo "Direct URL: $DL_URL"
 echo "========================================="
