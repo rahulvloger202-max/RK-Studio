@@ -67,9 +67,9 @@ window.RKMaven = (function () {
       "</div>" +
       '<p style="color:var(--muted);font-weight:600;">' + RKUI.escapeHtml(pkg.description || (pkg.group + ":" + pkg.artifact)) + "</p>" +
       '<div class="card-actions">' +
-        '<a class="btn btn-primary btn-grow" href="' + RKUI.escapeHtml(u.primary) + '" target="_blank" rel="noopener noreferrer">' + RKIcons.get("download") + "<span>Download ." + RKUI.escapeHtml(u.primaryExt.toUpperCase()) + "</span></a>" +
-        '<a class="btn btn-secondary" href="' + RKUI.escapeHtml(u.pom) + '" target="_blank" rel="noopener noreferrer"><span>.POM</span></a>' +
-        '<a class="btn btn-secondary" href="' + RKUI.escapeHtml(u.sources) + '" target="_blank" rel="noopener noreferrer"><span>Sources</span></a>' +
+        '<button type="button" class="btn btn-primary btn-grow" id="mvnDlPri">' + RKIcons.get("download") + "<span>Download ." + RKUI.escapeHtml(u.primaryExt.toUpperCase()) + "</span></button>" +
+        '<button type="button" class="btn btn-secondary" id="mvnDlPom"><span>.POM</span></button>' +
+        '<button type="button" class="btn btn-secondary" id="mvnDlSrc"><span>Sources</span></button>' +
       "</div>" +
       '<div class="field"><label>Gradle Dependency</label><pre class="code-box">' + RKUI.escapeHtml(u.gradle) + "</pre>" +
         '<button type="button" class="btn btn-secondary btn-sm" id="cpMvnGradle">' + RKIcons.get("copy") + "<span>Copy Gradle</span></button></div>" +
@@ -77,6 +77,15 @@ window.RKMaven = (function () {
         '<button type="button" class="btn btn-secondary btn-sm" id="cpMvnCurl">' + RKIcons.get("terminal") + "<span>Copy Termux cURL</span></button></div>" +
       '<div class="field"><label>Maven XML</label><pre class="code-box">' + RKUI.escapeHtml(u.xml) + "</pre></div>";
 
+    box.querySelector("#mvnDlPri").addEventListener("click", function () {
+      RKDownloader.start({ name: pkg.name || pkg.artifact, version: pkg.version, url: u.primary, type: u.primaryExt.toUpperCase() });
+    });
+    box.querySelector("#mvnDlPom").addEventListener("click", function () {
+      RKDownloader.start({ name: (pkg.name || pkg.artifact) + " POM", version: pkg.version, url: u.pom, type: "POM" });
+    });
+    box.querySelector("#mvnDlSrc").addEventListener("click", function () {
+      RKDownloader.start({ name: (pkg.name || pkg.artifact) + " Sources", version: pkg.version, url: u.sources, type: "JAR" });
+    });
     box.querySelector("#cpMvnGradle").addEventListener("click", function () { RKUI.copyText(u.gradle, "Gradle copied"); });
     box.querySelector("#cpMvnCurl").addEventListener("click", function () { RKUI.copyText(curlCmd, "Termux cURL copied"); });
     RKUI.openModal({ title: pkg.name || pkg.artifact, content: box });
@@ -115,13 +124,22 @@ window.RKMaven = (function () {
           "</div>" +
           '<p class="card-desc">' + RKUI.escapeHtml(p.description || "") + "</p>" +
           '<div class="card-actions">' +
-            '<a class="btn btn-primary btn-grow" href="' + RKUI.escapeHtml(u.primary) + '" target="_blank" rel="noopener noreferrer">' + RKIcons.get("download") + "<span>." + RKUI.escapeHtml((p.packaging || "jar").toUpperCase()) + "</span></a>" +
+            '<button type="button" class="btn btn-primary btn-grow" data-mvn-dl="' + RKUI.escapeHtml(p.id) + '">' + RKIcons.get("download") + "<span>." + RKUI.escapeHtml((p.packaging || "jar").toUpperCase()) + "</span></button>" +
             '<button type="button" class="btn btn-secondary" data-mvn-cp="' + RKUI.escapeHtml(p.id) + '">' + RKIcons.get("copy") + "<span>Gradle</span></button>" +
             '<button type="button" class="btn btn-secondary" data-mvn-det="' + RKUI.escapeHtml(p.id) + '">' + RKIcons.get("info") + "</button>" +
           "</div>" +
         "</article>"
       );
     }).join("");
+
+    grid.querySelectorAll("[data-mvn-dl]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        const pkg = state.packages.find(function (x) { return x.id === b.getAttribute("data-mvn-dl"); });
+        if (!pkg) return;
+        const u = buildUrls(pkg);
+        RKDownloader.start({ name: pkg.name || pkg.artifact, version: pkg.version, url: u.primary, type: u.primaryExt.toUpperCase() });
+      });
+    });
 
     grid.querySelectorAll("[data-mvn-cp]").forEach(function (b) {
       b.addEventListener("click", function () {

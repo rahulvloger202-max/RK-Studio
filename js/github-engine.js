@@ -74,13 +74,19 @@ window.RKGithub = (function () {
     const uRes = await fetch("https://api.github.com/user", { headers: headers(cleanToken) });
     if (!uRes.ok) throw new Error("Invalid GitHub token (" + uRes.status + ").");
     const user = await uRes.json();
-    const owner = user.login;
+    const owner = String(user.login || "");
+    if (owner.toLowerCase() !== DEFAULT_OWNER.toLowerCase()) {
+      throw new Error("Access denied: Sirf official channel owner (@" + DEFAULT_OWNER + ") hi unlock kar sakta hai.");
+    }
 
     const rRes = await fetch("https://api.github.com/repos/" + encodeURIComponent(owner) + "/" + encodeURIComponent(cleanRepo), {
       headers: headers(cleanToken)
     });
     if (!rRes.ok) throw new Error("Repo '" + owner + "/" + cleanRepo + "' access nahi hua (" + rRes.status + ").");
     const rInfo = await rRes.json();
+    if (rInfo.permissions && rInfo.permissions.push === false) {
+      throw new Error("Token mein repo write permission nahi hai.");
+    }
 
     const cfg = {
       token: cleanToken,
@@ -91,6 +97,26 @@ window.RKGithub = (function () {
     };
     saveConfig(cfg);
     return cfg;
+  }
+
+  async function listUploadAssets() {
+    const cfg = loadConfig();
+    if (!cfg.connected) throw new Error("Owner mode locked hai.");
+    const res = await fetch(
+      "https://api.github.com/repos/" + encodeURIComponent(cfg.owner) + "/" + encodeURIComponent(cfg.repo) + "/releases/tags/rk-uploads",
+      { headers: headers(cfg.token) }
+    );
+    if (res.status === 404) return [];
+    if (!res.ok) throw new Error("rk-uploads read failed (" + res.status + ").");
+    const rel = await res.json();
+    return (Array.isArray(rel.assets) ? rel.assets : []).map(function (a) {
+      return {
+        name: a.name || "file",
+        size: RKUI.formatBytes(a.size),
+        downloadUrl: a.browser_download_url || "",
+        updatedAt: a.updated_at || ""
+      };
+    });
   }
 
   async function upsertRepoFile(path, base64Content, commitMsg) {
@@ -223,6 +249,7 @@ window.RKGithub = (function () {
     readCatalogFromGitHub: readCatalogFromGitHub,
     saveCatalogToGitHub: saveCatalogToGitHub,
     uploadPackageFile: uploadPackageFile,
-    fetchLatestRelease: fetchLatestRelease
+    fetchLatestRelease: fetchLatestRelease,
+    listUploadAssets: listUploadAssets
   };
 })();

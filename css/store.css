@@ -100,6 +100,7 @@ a { color: inherit; text-decoration: none; }
 .header-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 
 .icon-btn {
+  position: relative;
   width: 40px;
   height: 40px;
   border-radius: 50%;
@@ -109,6 +110,23 @@ a { color: inherit; text-decoration: none; }
   display: grid;
   place-items: center;
   cursor: pointer;
+}
+
+.dot-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--orange);
+  color: #ffffff;
+  font-style: normal;
+  font-size: 0.66rem;
+  font-weight: 900;
+  display: grid;
+  place-items: center;
 }
 
 .icon-btn svg { width: 19px; height: 19px; }
@@ -174,37 +192,116 @@ a { color: inherit; text-decoration: none; }
 /* Tabs */
 .tab-bar {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
   padding-bottom: 10px;
 }
 
 .nav-tab {
-  height: 44px;
+  height: 40px;
+  padding: 0 4px;
   border: var(--stroke) solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface-2);
   color: var(--muted);
-  font-size: 0.84rem;
+  font-size: 0.75rem;
   font-weight: 800;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 4px;
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.nav-tab svg { width: 16px; height: 16px; }
+.nav-tab svg { width: 14px; height: 14px; flex-shrink: 0; }
 .nav-tab.active { background: var(--accent); border-color: var(--accent); color: #ffffff; }
 
 .tab-badge {
   font-style: normal;
-  font-size: 0.72rem;
+  font-size: 0.66rem;
   font-weight: 900;
-  padding: 2px 7px;
+  padding: 1px 5px;
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.28);
 }
+
+/* Official Channel Banner */
+.channel-banner {
+  background: var(--surface);
+  border: var(--stroke) solid var(--accent);
+  border-radius: var(--radius-xl);
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.channel-left { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
+.channel-shield {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  background: var(--accent-soft);
+  color: #60a5fa;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.channel-shield svg { width: 22px; height: 22px; }
+.channel-title-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.channel-left p { font-size: 0.78rem; color: var(--muted); font-weight: 600; margin-top: 2px; }
+
+.channel-stats { display: flex; gap: 10px; flex-shrink: 0; }
+.channel-stats > div {
+  background: var(--surface-2);
+  border: var(--stroke) solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 7px 11px;
+  text-align: center;
+  min-width: 64px;
+}
+.channel-stats strong { display: block; font-size: 0.94rem; font-weight: 900; }
+.channel-stats span { display: block; font-size: 0.65rem; font-weight: 800; color: var(--muted); text-transform: uppercase; }
+
+/* Background Download Progress */
+.dl-card {
+  background: var(--surface);
+  border: var(--stroke) solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.dl-card.active { border-color: var(--accent); }
+.dl-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.dl-prog-track {
+  width: 100%;
+  height: 9px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+  border: 1.5px solid var(--border);
+}
+.dl-prog-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--grad);
+  transition: width 0.14s ease;
+}
+.dl-prog-fill.indet {
+  width: 42%;
+  animation: rkIndet 1.2s infinite ease-in-out;
+}
+@keyframes rkIndet {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(260%); }
+}
+.dl-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.78rem; color: var(--muted); font-weight: 700; }
 
 /* Main Content */
 .main-content { padding-top: 16px; }
