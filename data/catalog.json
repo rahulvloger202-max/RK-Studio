@@ -1,22 +1,4 @@
 {
-  "apps": [
-    {
-      "id": "primx-ide",
-      "name": "PrimX-IDE",
-      "version": "v6.1",
-      "category": "IDEs",
-      "fileType": "APK",
-      "size": "31.3 MB",
-      "featured": true,
-      "iconUrl": "builtin:primx",
-      "sha256": "",
-      "downloadUrl": "https://github.com/rahulvloger202-max/RK-Studio/releases",
-      "githubRepo": "",
-      "description": "On-device Android Studio clone with Canvas code editor, ECJ/AAPT2/D8 APK builder, and PRoot terminal.",
-      "changelog": "Public v6.1 release hosted on GitHub Releases.",
-      "updatedAt": "2026-12-10T00:00:00Z",
-      "versions": []
-    }
-  ],
-  "updatedAt": "2026-12-17T00:50:58.387Z"
+  "apps": [],
+  "updatedAt": "2026-12-17T01:25:56.496Z"
 }
