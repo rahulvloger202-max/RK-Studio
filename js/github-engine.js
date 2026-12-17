@@ -339,6 +339,104 @@ window.RKGithub = (function () {
     return Array.from(dedup.values());
   }
 
+  function buildSubmissionIssueUrl(payload) {
+    const clean = {
+      name: String(payload.name || "").trim(),
+      version: String(payload.version || "").trim(),
+      category: String(payload.category || "APKs").trim(),
+      fileType: String(payload.fileType || "APK").trim(),
+      size: String(payload.size || "").trim(),
+      downloadUrl: String(payload.downloadUrl || "").trim(),
+      iconUrl: String(payload.iconUrl || "").trim(),
+      githubRepo: String(payload.githubRepo || "").trim(),
+      description: String(payload.description || "").trim()
+    };
+    const title = "[RK-SUBMIT] " + clean.name + (clean.version ? (" " + clean.version) : "");
+    const body =
+      "### RKStudio Community Submission\n\n" +
+      "- **Name:** " + clean.name + "\n" +
+      "- **Category:** " + clean.category + " (" + clean.fileType + ")\n" +
+      "- **Download URL:** " + clean.downloadUrl + "\n\n" +
+      "```rkstudio\n" +
+      JSON.stringify(clean, null, 2) + "\n" +
+      "```\n";
+    return "https://github.com/" + DEFAULT_OWNER + "/" + DEFAULT_REPO + "/issues/new?title=" +
+      encodeURIComponent(title) + "&body=" + encodeURIComponent(body);
+  }
+
+  function parseSubmissionBody(issue) {
+    const body = String((issue && issue.body) || "");
+    const m = body.match(/```rkstudio\s*([\s\S]*?)```/i) || body.match(/```json\s*([\s\S]*?)```/i);
+    if (m && m[1]) {
+      try {
+        const obj = JSON.parse(m[1].trim());
+        if (obj && obj.name && obj.downloadUrl) return obj;
+      } catch (e) {}
+    }
+    const urlMatch = body.match(/https?:\/\/[^\s)>"']+/i);
+    const titleName = String((issue && issue.title) || "").replace(/^[RK-SUBMIT]\s*/i, "").trim();
+    if (!titleName || !urlMatch) return null;
+    return {
+      name: titleName,
+      version: "",
+      category: "APKs",
+      fileType: /\.apk$/i.test(urlMatch[0]) ? "APK" : "ZIP",
+      size: "",
+      downloadUrl: urlMatch[0],
+      iconUrl: "",
+      githubRepo: "",
+      description: body.replace(/[#*`]/g, "").trim().slice(0, 180)
+    };
+  }
+
+  async function fetchPendingSubmissions() {
+    const cfg = loadConfig();
+    if (!cfg.connected) throw new Error("Studio locked.");
+    const url = "https://api.github.com/repos/" + encodeURIComponent(cfg.owner) + "/" + encodeURIComponent(cfg.repo) +
+      "/issues?state=open&per_page=30&_t=" + Date.now();
+    const res = await fetch(url, { headers: headers(cfg.token), cache: "no-store" });
+    if (!res.ok) throw new Error("Submissions load failed (" + res.status + ").");
+    const list = await res.json();
+    if (!Array.isArray(list)) return [];
+
+    const out = [];
+    list.forEach(function (it) {
+      if (!it || it.pull_request) return;
+      const isSub = /^[RK-SUBMIT]/i.test(String(it.title || "")) || String(it.body || "").indexOf("```rkstudio") !== -1;
+      if (!isSub) return;
+      const app = parseSubmissionBody(it);
+      if (!app) return;
+      out.push({
+        number: it.number,
+        author: (it.user && it.user.login) || "community",
+        createdAt: it.created_at || "",
+        htmlUrl: it.html_url || "",
+        app: app
+      });
+    });
+    return out;
+  }
+
+  async function closeSubmissionIssue(issueNumber, commentText) {
+    const cfg = loadConfig();
+    if (!cfg.connected) throw new Error("Studio locked.");
+    const base = "[https://api.github.com/repos/](https://api.github.com/repos/)" + encodeURIComponent(cfg.owner) + "/" + encodeURIComponent(cfg.repo) + "/issues/" + encodeURIComponent(issueNumber);
+    if (commentText) {
+      await fetch(base + "/comments", {
+        method: "POST",
+        headers: Object.assign({ "Content-Type": "application/json" }, headers(cfg.token)),
+        body: JSON.stringify({ body: commentText })
+      }).catch(function () {});
+    }
+    const res = await fetch(base, {
+      method: "PATCH",
+      headers: Object.assign({ "Content-Type": "application/json" }, headers(cfg.token)),
+      body: JSON.stringify({ state: "closed" })
+    });
+    if (!res.ok) throw new Error("Could not close submission #" + issueNumber);
+    return true;
+  }
+
   return {
     DEFAULT_OWNER: DEFAULT_OWNER,
     DEFAULT_REPO: DEFAULT_REPO,
@@ -350,6 +448,9 @@ window.RKGithub = (function () {
     uploadPackageFile: uploadPackageFile,
     uploadScreenshotFile: uploadScreenshotFile,
     listUploadAssets: listUploadAssets,
-    fetchAllOwnerReleases: fetchAllOwnerReleases
+    fetchAllOwnerReleases: fetchAllOwnerReleases,
+    buildSubmissionIssueUrl: buildSubmissionIssueUrl,
+    fetchPendingSubmissions: fetchPendingSubmissions,
+    closeSubmissionIssue: closeSubmissionIssue
   };
 })();

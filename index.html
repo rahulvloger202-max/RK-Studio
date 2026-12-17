@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>RK Studio</title>
-  <meta name="description" content="RK Studio APKs, developer tools, and Maven packages." />
+  <title>RKStudio</title>
+  <meta name="description" content="RKStudio — Android APKs, developer tools, GitHub releases, and Maven packages." />
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)" />
-  <link rel="icon" type="image/svg+xml" href="./assets/logo.svg" />
-  <link rel="apple-touch-icon" href="./assets/logo.svg" />
+  <link rel="icon" type="image/jpeg" href="./assets/rkstudio-logo.jpg" />
+  <link rel="apple-touch-icon" href="./assets/rkstudio-logo.jpg" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./css/fdroid.css?v=18" />
+  <link rel="stylesheet" href="./css/fdroid.css?v=19" />
 </head>
 <body>
   <div id="toastRoot" class="toast-stack" aria-live="polite"></div>
@@ -21,38 +21,21 @@
       <div class="fd-top">
         <div class="brand-group" id="brandHomeBtn" role="button" tabindex="0">
           <div class="fd-logo" id="brandLogoSlot" aria-hidden="true">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-              <rect width="512" height="512" rx="110" fill="#0A1931"/>
-              <g transform="translate(51.2, 0) scale(0.8)">
-                <g transform="translate(0,-10)">
-                  <polygon points="256,60 330,110 380,80 360,160 420,170 370,230 410,280 350,290 360,360 300,340 280,410 256,360 232,410 212,340 152,360 162,290 102,280 142,230 92,170 152,160 132,80 182,110" fill="#2D8CFF"/>
-                  <polygon points="256,60 330,110 380,80 360,160 420,170 370,230 410,280 350,290 360,360 300,340 280,410 256,360" fill="#5AB0FF" opacity="0.7"/>
-                  <polygon points="256,140 310,180 300,260 256,300 212,260 202,180" fill="#FFFFFF"/>
-                  <polygon points="180,150 160,110 210,145" fill="#EAF6FF"/>
-                  <polygon points="332,150 352,110 302,145" fill="#EAF6FF"/>
-                  <polygon points="228,210 250,205 245,225 230,225" fill="#0A1931"/>
-                  <polygon points="284,210 262,205 267,225 282,225" fill="#0A1931"/>
-                  <polygon points="256,250 240,240 272,240" fill="#0A1931"/>
-                  <polygon points="256,250 256,275 240,285 256,270 272,285" fill="#0A1931"/>
-                </g>
-                <text x="256" y="505" font-family="Arial, sans-serif" font-size="72" font-weight="900" fill="white" text-anchor="middle" letter-spacing="8">RK</text>
-                <rect x="166" y="530" width="60" height="10" rx="5" fill="#FF9933"/>
-                <rect x="226" y="530" width="60" height="10" rx="5" fill="#FFFFFF"/>
-                <rect x="286" y="530" width="60" height="10" rx="5" fill="#138808"/>
-                <text x="256" y="590" font-family="Arial, sans-serif" font-size="24" font-weight="700" fill="#5AB0FF" text-anchor="middle" letter-spacing="6">RK-STUDIO</text>
-              </g>
-            </svg>
+            <img src="./assets/rkstudio-logo.jpg" alt="RKStudio" onerror="this.onerror=null;this.src='./assets/logo.svg';" />
           </div>
-          <span class="fd-brand-name" id="brandNameSlot">RK Studio</span>
+          <span class="fd-brand-name" id="brandNameSlot">RKStudio</span>
           <span class="fd-owner-dot hidden" id="ownerModePill">Studio</span>
         </div>
 
-        <button type="button" class="fd-ico-btn" id="searchToggleBtn" aria-label="Search"></button>
+        <div class="fd-top-acts">
+          <button type="button" class="fd-ico-btn" id="publicSubmitBtn" title="Submit Tool" aria-label="Submit Tool"></button>
+          <button type="button" class="fd-ico-btn" id="searchToggleBtn" title="Search" aria-label="Search"></button>
+        </div>
       </div>
 
       <div class="fd-search hidden" id="searchDrawer">
         <span class="fd-search-ico" id="searchIconSlot"></span>
-        <input type="search" id="globalSearch" placeholder="Search apps, tools, or group:artifact:version" autocomplete="off" />
+        <input type="search" id="globalSearch" placeholder="Search apps, GitHub tools, or group:artifact:version" autocomplete="off" />
         <button type="button" class="fd-clear" id="closeSearchBtn" aria-label="Close"></button>
       </div>
     </div>
@@ -72,6 +55,24 @@
       </div>
       <div id="featuredSlot"></div>
       <div id="storeGrid" class="fd-list"></div>
+    </section>
+
+    <!-- EXPLORE GITHUB APKS & TOOLS -->
+    <section id="panel-explore" class="tab-panel">
+      <div class="fd-resolver">
+        <div class="fd-res-row">
+          <input type="search" id="ghSearchIn" placeholder="Search GitHub APKs, Termux, Shizuku..." autocomplete="off" />
+          <button type="button" class="fd-pill-btn" id="ghSearchBtn">Search</button>
+        </div>
+        <div class="fd-chips" id="ghTopicStrip" style="padding:2px 0 0;">
+          <button type="button" class="fd-chip active" data-ghq="android apk open source">Popular APKs</button>
+          <button type="button" class="fd-chip" data-ghq="termux android">Termux</button>
+          <button type="button" class="fd-chip" data-ghq="android code editor ide">Android IDEs</button>
+          <button type="button" class="fd-chip" data-ghq="shizuku android">Shizuku</button>
+          <button type="button" class="fd-chip" data-ghq="java compiler dex android">Compilers</button>
+        </div>
+      </div>
+      <div id="ghExploreGrid" class="fd-list"></div>
     </section>
 
     <!-- MAVEN -->
@@ -136,6 +137,10 @@
       <span class="fd-nav-pill"><span class="fd-nav-ico" data-ico="apps"></span></span>
       <span>Apps</span>
     </button>
+    <button type="button" class="fd-nav-btn" data-tab="explore">
+      <span class="fd-nav-pill"><span class="fd-nav-ico" data-ico="globe"></span></span>
+      <span>Explore</span>
+    </button>
     <button type="button" class="fd-nav-btn" data-tab="maven">
       <span class="fd-nav-pill"><span class="fd-nav-ico" data-ico="layers"></span></span>
       <span>Maven</span>
@@ -159,6 +164,11 @@
       <button type="button" class="fab-item" id="fabPublishBtn">
         <span data-ico="upload"></span>
         <span>Publish Tool</span>
+      </button>
+      <button type="button" class="fab-item" id="fabInboxBtn">
+        <span data-ico="inbox"></span>
+        <span>Submissions</span>
+        <em class="pill-badge orange hidden" id="fabInboxBadge">0</em>
       </button>
       <button type="button" class="fab-item" id="fabManageBtn">
         <span data-ico="apps"></span>
@@ -184,13 +194,14 @@
     <button type="button" class="circular-fab" id="fabMainBtn" aria-label="Studio"></button>
   </div>
 
-  <script src="./js/icons.js?v=18"></script>
-  <script src="./js/ui.js?v=18"></script>
-  <script src="./js/media-tools.js?v=18"></script>
-  <script src="./js/downloader.js?v=18"></script>
-  <script src="./js/github-engine.js?v=18"></script>
-  <script src="./js/maven.js?v=18"></script>
-  <script src="./js/store.js?v=18"></script>
+  <script src="./js/icons.js?v=19"></script>
+  <script src="./js/ui.js?v=19"></script>
+  <script src="./js/media-tools.js?v=19"></script>
+  <script src="./js/downloader.js?v=19"></script>
+  <script src="./js/github-engine.js?v=19"></script>
+  <script src="./js/gh-explore.js?v=19"></script>
+  <script src="./js/maven.js?v=19"></script>
+  <script src="./js/store.js?v=19"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", function () {

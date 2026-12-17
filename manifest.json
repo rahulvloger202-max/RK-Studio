@@ -1,17 +1,23 @@
 {
-  "name": "RK Studio — Official Repo Channel",
-  "short_name": "RK Studio",
-  "description": "Verified F-Droid style channel for RK Studio APKs, Termux tools, and direct Maven repository downloads.",
+  "name": "RKStudio",
+  "short_name": "RKStudio",
+  "description": "RKStudio — Android APKs, developer tools, GitHub releases, and Maven packages.",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#0A1931",
   "theme_color": "#0A1931",
   "icons": [
     {
+      "src": "./assets/rkstudio-logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    },
+    {
       "src": "./assets/logo.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }

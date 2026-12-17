@@ -1,7 +1,9 @@
 (function () {
   "use strict";
 
-  const CACHE_KEY = "rk_hub_state_v6";
+  const CACHE_KEY = "rk_hub_state_v7";
+  const DEFAULT_SITE_NAME = "RKStudio";
+  const DEFAULT_LOGO_SRC = "./assets/rkstudio-logo.jpg";
   const CATEGORIES = ["IDEs", "APKs", "Compilers", "Termux", "Tools", "Scripts"];
   const TYPES = ["APK", "ZIP", "JAR", "SCRIPT", "BIN"];
 
@@ -18,7 +20,7 @@
       screenshots: [],
       sha256: "",
       downloadUrl: "https://github.com/rahulvloger202-max/RK-Studio/releases",
-      githubRepo: "",
+      githubRepo: "rahulvloger202-max/RK-Studio",
       description: "On-device Android Studio clone with Canvas editor, ECJ/AAPT2/D8 builder, and PRoot terminal.",
       changelog: "Public v6.1 release.",
       updatedAt: "2026-12-10T00:00:00Z",
@@ -27,6 +29,7 @@
   ];
 
   let defaultLogoHtml = "";
+  let deepLinkHandled = false;
 
   function safeMediaUrl(src) {
     const s = String(src || "").trim();
@@ -44,9 +47,13 @@
     return String(svgHtml || "").replace("<svg", '<svg class="fp-icon-real"');
   }
 
+  function formatMetaLine(parts) {
+    return parts.filter(function (p) { return Boolean(String(p || "").trim()); }).join(" • ");
+  }
+
   function loadCachedState() {
     try {
-      ["rk_apps_cache_v3", "rk_apps_cache_v4", "rk_hub_state_v5", "rk_gh_sync_ts_v3"].forEach(function (k) {
+      ["rk_apps_cache_v3", "rk_apps_cache_v4", "rk_hub_state_v5", "rk_hub_state_v6", "rk_gh_sync_ts_v3"].forEach(function (k) {
         localStorage.removeItem(k);
       });
       const raw = localStorage.getItem(CACHE_KEY);
@@ -73,14 +80,32 @@
     search: "",
     site: cached.site,
     apps: cached.apps,
+    pendingCount: 0,
     brandTapCount: 0,
     brandTapTimer: 0
   };
 
+  function getAppShareUrl(appId) {
+    const u = new URL(location.href);
+    u.search = "";
+    u.hash = "";
+    u.searchParams.set("app", appId);
+    return u.toString();
+  }
+
+  function setUrlAppParam(appId) {
+    try {
+      const u = new URL(location.href);
+      if (appId) u.searchParams.set("app", appId);
+      else u.searchParams.delete("app");
+      history.replaceState(null, "", u.pathname + u.search + u.hash);
+    } catch (e) {}
+  }
+
   function applySiteBranding() {
     const logoSlot = document.getElementById("brandLogoSlot");
     const nameSlot = document.getElementById("brandNameSlot");
-    const siteName = (state.site && state.site.name) ? String(state.site.name).trim() : "RK Studio";
+    const siteName = (state.site && state.site.name) ? String(state.site.name).trim() : DEFAULT_SITE_NAME;
     const safeLogo = state.site ? safeMediaUrl(state.site.logoUrl) : "";
 
     if (nameSlot) nameSlot.textContent = siteName;
@@ -94,7 +119,7 @@
       }
     }
     const fav = document.querySelector('link[rel="icon"]');
-    if (fav) fav.href = safeLogo || "./assets/logo.svg";
+    if (fav) fav.href = safeLogo || DEFAULT_LOGO_SRC;
   }
 
   function iconHtml(app) {
@@ -120,8 +145,16 @@
     RKDownloader.start(item);
   }
 
-  function formatMetaLine(parts) {
-    return parts.filter(function (p) { return Boolean(String(p || "").trim()); }).join(" • ");
+  async function shareApp(app) {
+    const link = getAppShareUrl(app.id);
+    const title = app.name + (app.version ? (" " + app.version) : "") + " — " + DEFAULT_SITE_NAME;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: title, text: app.description || title, url: link });
+        return;
+      } catch (e) {}
+    }
+    RKUI.copyText(link, "Share link copied");
   }
 
   function confirmOverlay(title, message, confirmLabel) {
@@ -161,6 +194,12 @@
   }
 
   function openFullPage(opts) {
+    const secIcon = opts.secondaryIcon || "close";
+    const secLabel = opts.secondaryLabel || "Cancel";
+    const priIcon = opts.primaryIcon || "upload";
+    const priLabel = opts.primaryLabel || "Publish";
+    const priReady = Boolean(opts.primaryReady);
+
     const page = document.createElement("div");
     page.className = "rk-fullpage";
     page.innerHTML =
@@ -171,8 +210,8 @@
       '<div class="fp-body"><div class="fp-inner" id="fpInner"></div></div>' +
       (opts.hideFooter ? "" : (
         '<div class="fp-foot">' +
-          '<button type="button" class="btn btn-secondary" id="fpCancelBtn">' + RKIcons.get("close") + "<span>Cancel</span></button>" +
-          '<button type="button" class="btn btn-publish-idle" id="fpPrimaryBtn" disabled>' + RKIcons.get("upload") + "<span>" + RKUI.escapeHtml(opts.primaryLabel || "Publish") + "</span></button>" +
+          '<button type="button" class="btn btn-secondary" id="fpCancelBtn">' + RKIcons.get(secIcon) + "<span>" + RKUI.escapeHtml(secLabel) + "</span></button>" +
+          '<button type="button" class="btn ' + (priReady ? "btn-publish-ready" : "btn-publish-idle") + '" id="fpPrimaryBtn"' + (priReady ? "" : " disabled") + ">" + RKIcons.get(priIcon) + "<span>" + RKUI.escapeHtml(priLabel) + "</span></button>" +
         "</div>"
       ));
 
@@ -182,15 +221,17 @@
     function close() {
       page.remove();
       if (!document.querySelector(".rk-fullpage")) document.body.style.overflow = "";
+      if (typeof opts.onClose === "function") opts.onClose();
     }
 
     page.querySelector("#fpTopClose").addEventListener("click", close);
-    const canBtn = page.querySelector("#fpCancelBtn");
-    if (canBtn) canBtn.addEventListener("click", close);
+    const secBtn = page.querySelector("#fpCancelBtn");
+    if (secBtn && !opts.customSecondary) secBtn.addEventListener("click", close);
 
     return {
       el: page,
       inner: page.querySelector("#fpInner"),
+      secondaryBtn: secBtn,
       primaryBtn: page.querySelector("#fpPrimaryBtn"),
       close: close
     };
@@ -200,6 +241,7 @@
     document.querySelectorAll("[data-ico]").forEach(function (el) {
       el.innerHTML = RKIcons.get(el.getAttribute("data-ico"));
     });
+    document.getElementById("publicSubmitBtn").innerHTML = RKIcons.get("upload");
     document.getElementById("searchToggleBtn").innerHTML = RKIcons.get("search");
     document.getElementById("searchIconSlot").innerHTML = RKIcons.get("search");
     document.getElementById("closeSearchBtn").innerHTML = RKIcons.get("close");
@@ -207,11 +249,32 @@
     syncOwnerUi();
   }
 
+  function syncInboxBadge() {
+    const b = document.getElementById("fabInboxBadge");
+    if (!b) return;
+    b.textContent = String(state.pendingCount);
+    b.classList.toggle("hidden", state.pendingCount <= 0);
+  }
+
+  async function refreshInboxCount() {
+    if (!RKGithub.loadConfig().connected) {
+      state.pendingCount = 0;
+      syncInboxBadge();
+      return;
+    }
+    try {
+      const list = await RKGithub.fetchPendingSubmissions();
+      state.pendingCount = list.length;
+      syncInboxBadge();
+    } catch (e) {}
+  }
+
   function syncOwnerUi() {
     const unlocked = RKGithub.loadConfig().connected;
     document.querySelectorAll(".owner-only").forEach(function (el) { el.classList.toggle("hidden", !unlocked); });
     const pill = document.getElementById("ownerModePill");
     if (pill) pill.classList.toggle("hidden", !unlocked);
+    if (unlocked) refreshInboxCount();
   }
 
   function switchTab(tab) {
@@ -222,6 +285,7 @@
     document.querySelectorAll(".fd-nav-btn").forEach(function (b) {
       b.classList.toggle("active", b.getAttribute("data-tab") === tab);
     });
+    if (tab === "explore") RKExplore.ensureLoaded();
     if (tab === "downloads") RKDownloader.markSeen();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -230,7 +294,7 @@
     root.querySelectorAll("[data-app-det]").forEach(function (el) {
       el.addEventListener("click", function () {
         const app = state.apps.find(function (x) { return x.id === el.getAttribute("data-app-det"); });
-        if (app) openAppModal(app);
+        if (app) openAppPage(app);
       });
     });
     root.querySelectorAll("[data-app-dl]").forEach(function (b) {
@@ -326,11 +390,11 @@
     const items = [];
 
     state.apps.forEach(function (a) {
-      items.push({ kind: a.fileType || "APK", name: a.name, sub: a.changelog || a.description || "", version: a.version || "", updatedAt: a.updatedAt || "", url: a.downloadUrl || "", sizeText: a.size || "", icon: iconHtml(a) });
+      items.push({ appId: a.id, kind: a.fileType || "APK", name: a.name, sub: a.changelog || a.description || "", version: a.version || "", updatedAt: a.updatedAt || "", url: a.downloadUrl || "", sizeText: a.size || "", icon: iconHtml(a) });
     });
     RKMaven.getPackages().forEach(function (p) {
       const u = RKMaven.buildUrls(p);
-      items.push({ kind: "MAVEN", name: p.name || p.artifact, sub: p.group + ":" + p.artifact, version: p.version, updatedAt: p.updatedAt || "", url: u.primary, sizeText: "." + u.primaryExt, icon: RKIcons.generateAppLogo(p.name || p.artifact, p.category) });
+      items.push({ appId: "", kind: "MAVEN", name: p.name || p.artifact, sub: p.group + ":" + p.artifact, version: p.version, updatedAt: p.updatedAt || "", url: u.primary, sizeText: "." + u.primaryExt, icon: RKIcons.generateAppLogo(p.name || p.artifact, p.category) });
     });
 
     items.sort(function (a, b) { return (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0); });
@@ -341,7 +405,7 @@
     el.innerHTML = filtered.length ? filtered.map(function (it, idx) {
       const meta = formatMetaLine([it.version, it.kind, RKUI.formatDate(it.updatedAt)]);
       return (
-        '<article class="fd-row">' +
+        '<article class="fd-row"' + (it.appId ? (' data-upd-open="' + RKUI.escapeHtml(it.appId) + '"') : "") + ">" +
           '<div class="fd-app-ico">' + it.icon + "</div>" +
           '<div class="fd-row-body">' +
             '<div class="fd-row-title">' + RKUI.escapeHtml(it.name) + "</div>" +
@@ -353,51 +417,110 @@
       );
     }).join("") : '<div class="empty-box">No items match your search.</div>';
 
+    el.querySelectorAll("[data-upd-open]").forEach(function (row) {
+      row.addEventListener("click", function () {
+        const app = state.apps.find(function (x) { return x.id === row.getAttribute("data-upd-open"); });
+        if (app) openAppPage(app);
+      });
+    });
     el.querySelectorAll("[data-upd-dl]").forEach(function (b) {
-      b.addEventListener("click", function () {
+      b.addEventListener("click", function (ev) {
+        ev.stopPropagation();
         const it = filtered[Number(b.getAttribute("data-upd-dl"))];
         if (it) startDownload({ name: it.name, version: it.version, url: it.url, type: it.kind, sizeText: it.sizeText });
       });
     });
   }
 
-  function openAppModal(app) {
+  function openAppPage(app) {
     const dl = RKUI.safeUrl(app.downloadUrl) || app.downloadUrl || "";
     const shots = (Array.isArray(app.screenshots) ? app.screenshots : []).map(safeMediaUrl).filter(Boolean);
+    const versions = Array.isArray(app.versions) ? app.versions.filter(function (v) { return v && v.downloadUrl; }) : [];
     const fname = String(app.name || "tool").replace(/\s+/g, "_") + "." + String(app.fileType || "apk").toLowerCase();
     const curlCmd = 'curl -fSL -o "' + fname + '" "' + dl + '"';
     const meta = formatMetaLine([app.category, app.version, app.fileType, app.size]);
+    const isOwner = RKGithub.loadConfig().connected;
 
-    const box = document.createElement("div");
-    box.className = "form-stack";
-    box.innerHTML =
-      '<div class="icon-preview-row">' +
-        '<div class="icon-preview-box">' + iconHtml(app) + "</div>" +
-        '<div style="min-width:0;flex:1;"><strong>' + RKUI.escapeHtml(app.name) + "</strong>" +
-          (meta ? '<div class="card-sub">' + RKUI.escapeHtml(meta) + "</div>" : "") +
+    setUrlAppParam(app.id);
+
+    const fp = openFullPage({
+      title: app.name,
+      secondaryIcon: "share",
+      secondaryLabel: "Share",
+      customSecondary: true,
+      primaryIcon: "download",
+      primaryLabel: "Install" + (app.size ? (" (" + app.size + ")") : ""),
+      primaryReady: true,
+      onClose: function () { setUrlAppParam(""); }
+    });
+
+    fp.inner.innerHTML =
+      '<div class="det-head-card">' +
+        '<div class="det-app-ico">' + iconHtml(app) + "</div>" +
+        '<div style="min-width:0;flex:1;">' +
+          '<div class="det-title">' + RKUI.escapeHtml(app.name) + "</div>" +
+          (meta ? '<div class="det-sub">' + RKUI.escapeHtml(meta) + "</div>" : "") +
+          (app.updatedAt ? '<div class="card-sub">Updated ' + RKUI.escapeHtml(RKUI.formatDate(app.updatedAt)) + "</div>" : "") +
         "</div>" +
+        (isOwner ? '<button type="button" class="fd-mini-ico" id="detEditBtn" title="Edit">' + RKIcons.get("edit") + "</button>" : "") +
       "</div>" +
       (shots.length
         ? '<div class="ss-strip">' + shots.map(function (u, i) {
             return '<button type="button" class="ss-thumb-btn" data-ss-idx="' + i + '"><img src="' + RKUI.escapeHtml(u) + '" alt="Screenshot ' + (i + 1) + '" loading="lazy" /></button>';
           }).join("") + "</div>"
         : "") +
-      (app.description ? '<p style="color:var(--muted);font-size:0.88rem;font-weight:500;">' + RKUI.escapeHtml(app.description) + "</p>" : "") +
-      (app.changelog ? '<div class="field"><label>Changes</label><pre class="code-box">' + RKUI.escapeHtml(app.changelog) + "</pre></div>" : "") +
+      (app.description ? '<div class="det-sec-title">About</div><p style="color:var(--text);font-size:0.9rem;line-height:1.5;">' + RKUI.escapeHtml(app.description) + "</p>" : "") +
+      (app.changelog ? '<div class="field"><label>What\'s New</label><pre class="code-box">' + RKUI.escapeHtml(app.changelog) + "</pre></div>" : "") +
+      (versions.length
+        ? '<div class="det-sec-title">Previous Versions (' + versions.length + ')</div>' +
+          '<div class="ver-list">' + versions.map(function (v, idx) {
+            const vMeta = formatMetaLine([v.size, v.updatedAt ? RKUI.formatDate(v.updatedAt) : ""]);
+            return (
+              '<div class="ver-row">' +
+                '<div style="min-width:0;flex:1;"><strong>' + RKUI.escapeHtml(v.version || "Older Build") + "</strong>" +
+                  (vMeta ? '<div class="card-sub">' + RKUI.escapeHtml(vMeta) + "</div>" : "") +
+                "</div>" +
+                '<button type="button" class="fd-get-btn" data-old-ver="' + idx + '">' + RKIcons.get("download") + "<span>Get</span></button>" +
+              "</div>"
+            );
+          }).join("") + "</div>"
+        : "") +
+      (app.githubRepo
+        ? '<div class="card-actions"><a class="btn btn-secondary btn-sm" href="https://github.com/' + RKUI.escapeHtml(app.githubRepo.replace(/^https?:\/\/github\.com\//i, "")) + '" target="_blank" rel="noopener noreferrer">' + RKIcons.get("globe") + "<span>Source Repository</span></a></div>"
+        : "") +
       (app.sha256 ? '<div class="field"><label>SHA-256</label><pre class="code-box">' + RKUI.escapeHtml(app.sha256) + '</pre><button type="button" class="btn btn-secondary btn-sm" id="cpAppSha">' + RKIcons.get("copy") + "<span>Copy SHA-256</span></button></div>" : "") +
-      '<div class="field"><label>Termux cURL</label><pre class="code-box">' + RKUI.escapeHtml(curlCmd) + '</pre><button type="button" class="btn btn-secondary btn-sm" id="cpAppCurl">' + RKIcons.get("terminal") + "<span>Copy cURL</span></button></div>" +
-      '<button type="button" class="btn btn-primary btn-full" id="detDlBtn">' + RKIcons.get("download") + "<span>Download" + (app.size ? (" (" + RKUI.escapeHtml(app.size) + ")") : "") + "</span></button>";
+      '<div class="field"><label>Termux cURL</label><pre class="code-box">' + RKUI.escapeHtml(curlCmd) + '</pre><button type="button" class="btn btn-secondary btn-sm" id="cpAppCurl">' + RKIcons.get("terminal") + "<span>Copy cURL</span></button></div>";
 
-    box.querySelectorAll("[data-ss-idx]").forEach(function (b) {
-      b.addEventListener("click", function () { RKMedia.openLightbox(shots, Number(b.getAttribute("data-ss-idx"))); });
-    });
-    box.querySelector("#detDlBtn").addEventListener("click", function () {
+    fp.secondaryBtn.addEventListener("click", function () { shareApp(app); });
+    fp.primaryBtn.addEventListener("click", function () {
       startDownload({ name: app.name, version: app.version, url: dl, type: app.fileType || "APK", sizeText: app.size, sha256: app.sha256 });
     });
-    const shaBtn = box.querySelector("#cpAppSha");
+
+    fp.inner.querySelectorAll("[data-ss-idx]").forEach(function (b) {
+      b.addEventListener("click", function () { RKMedia.openLightbox(shots, Number(b.getAttribute("data-ss-idx"))); });
+    });
+    fp.inner.querySelectorAll("[data-old-ver]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        const v = versions[Number(b.getAttribute("data-old-ver"))];
+        if (v) startDownload({ name: app.name, version: v.version, url: v.downloadUrl, type: app.fileType || "APK", sizeText: v.size, sha256: v.sha256 });
+      });
+    });
+    const edBtn = fp.inner.querySelector("#detEditBtn");
+    if (edBtn) edBtn.addEventListener("click", function () { fp.close(); openPublishPage(app); });
+    const shaBtn = fp.inner.querySelector("#cpAppSha");
     if (shaBtn) shaBtn.addEventListener("click", function () { RKUI.copyText(app.sha256, "SHA-256 copied"); });
-    box.querySelector("#cpAppCurl").addEventListener("click", function () { RKUI.copyText(curlCmd, "cURL copied"); });
-    RKUI.openModal({ title: app.name, content: box });
+    fp.inner.querySelector("#cpAppCurl").addEventListener("click", function () { RKUI.copyText(curlCmd, "cURL copied"); });
+  }
+
+  function tryOpenDeepLink() {
+    if (deepLinkHandled) return;
+    const appId = new URLSearchParams(location.search).get("app");
+    if (!appId) return;
+    const found = state.apps.find(function (x) { return x.id === appId; });
+    if (found) {
+      deepLinkHandled = true;
+      openAppPage(found);
+    }
   }
 
   function openOwnerUnlockModal() {
@@ -437,10 +560,196 @@
     RKUI.openModal({ title: "Studio Access", content: form, small: true });
   }
 
+  function openSubmitToolPage() {
+    let selCat = "APKs";
+    let selType = "APK";
+
+    const fp = openFullPage({
+      title: "Submit Tool to " + DEFAULT_SITE_NAME,
+      primaryIcon: "upload",
+      primaryLabel: "Submit Request"
+    });
+
+    fp.inner.innerHTML =
+      '<p class="card-sub">Submit your Android APK, compiler, or Termux tool. Once approved by the RKStudio owner, it appears live in the store.</p>' +
+      '<div class="form-grid-2">' +
+        '<div class="field"><label>App / Tool Name *</label><input type="text" id="subName" placeholder="My Tool" /></div>' +
+        '<div class="field"><label>Version (Optional)</label><input type="text" id="subVer" placeholder="v1.0" /></div>' +
+      "</div>" +
+      '<div class="field"><label>Direct APK / Release URL *</label><input type="url" id="subUrl" class="mono-in" placeholder="https://github.com/user/repo/releases/..." /></div>' +
+      '<div class="field"><label>Category</label><div class="pill-picker" id="subCatPick">' +
+        CATEGORIES.map(function (c) { return '<button type="button" class="pick-chip' + (c === selCat ? " active" : "") + '" data-v="' + c + '">' + c + "</button>"; }).join("") +
+      "</div></div>" +
+      '<div class="field"><label>File Type</label><div class="pill-picker" id="subTypePick">' +
+        TYPES.map(function (t) { return '<button type="button" class="pick-chip' + (t === selType ? " active" : "") + '" data-v="' + t + '">' + t + "</button>"; }).join("") +
+      "</div></div>" +
+      '<div class="form-grid-2">' +
+        '<div class="field"><label>Size (Optional)</label><input type="text" id="subSize" placeholder="12 MB" /></div>' +
+        '<div class="field"><label>GitHub Repo (Optional)</label><input type="text" id="subRepo" placeholder="user/repo" /></div>' +
+      "</div>" +
+      '<div class="field"><label>Description (Optional)</label><textarea id="subDesc" placeholder="What does this tool do?"></textarea></div>';
+
+    const root = fp.inner;
+    const nameIn = root.querySelector("#subName");
+    const urlIn = root.querySelector("#subUrl");
+
+    function syncReady() {
+      const ok = nameIn.value.trim().length > 0 && isValidHttpUrl(urlIn.value);
+      fp.primaryBtn.disabled = !ok;
+      fp.primaryBtn.classList.toggle("btn-publish-ready", ok);
+      fp.primaryBtn.classList.toggle("btn-publish-idle", !ok);
+    }
+
+    root.querySelectorAll("#subCatPick .pick-chip").forEach(function (b) {
+      b.addEventListener("click", function () {
+        selCat = b.getAttribute("data-v");
+        root.querySelectorAll("#subCatPick .pick-chip").forEach(function (c) { c.classList.toggle("active", c === b); });
+      });
+    });
+    root.querySelectorAll("#subTypePick .pick-chip").forEach(function (b) {
+      b.addEventListener("click", function () {
+        selType = b.getAttribute("data-v");
+        root.querySelectorAll("#subTypePick .pick-chip").forEach(function (c) { c.classList.toggle("active", c === b); });
+      });
+    });
+
+    nameIn.addEventListener("input", syncReady);
+    urlIn.addEventListener("input", syncReady);
+
+    fp.primaryBtn.addEventListener("click", function () {
+      if (fp.primaryBtn.disabled) return;
+      const url = RKGithub.buildSubmissionIssueUrl({
+        name: nameIn.value,
+        version: root.querySelector("#subVer").value,
+        category: selCat,
+        fileType: selType,
+        size: root.querySelector("#subSize").value,
+        downloadUrl: urlIn.value,
+        githubRepo: root.querySelector("#subRepo").value,
+        description: root.querySelector("#subDesc").value
+      });
+      window.open(url, "_blank", "noopener,noreferrer");
+      RKUI.toast("Tap 'Create' on GitHub to finish submission", "ok");
+      fp.close();
+    });
+  }
+
+  async function openSubmissionsInboxPage() {
+    if (!RKGithub.loadConfig().connected) { openOwnerUnlockModal(); return; }
+    const fp = openFullPage({ title: "Community Submissions", hideFooter: true });
+    fp.inner.innerHTML = '<div class="empty-box">Loading pending submissions...</div>';
+
+    async function loadAndPaint() {
+      try {
+        const subs = await RKGithub.fetchPendingSubmissions();
+        state.pendingCount = subs.length;
+        syncInboxBadge();
+        const titleEl = fp.el.querySelector(".fp-head h3");
+        if (titleEl) titleEl.textContent = "Submissions (" + subs.length + ")";
+
+        if (!subs.length) {
+          fp.inner.innerHTML = '<div class="empty-box">No pending community submissions.</div>';
+          return;
+        }
+
+        fp.inner.innerHTML = subs.map(function (s, idx) {
+          const a = s.app;
+          const meta = formatMetaLine([a.category, a.version, a.fileType, a.size, "by @" + s.author]);
+          return (
+            '<div class="sub-card">' +
+              '<div class="fd-row-title">' + RKUI.escapeHtml(a.name) + "</div>" +
+              '<div class="card-sub">' + RKUI.escapeHtml(meta) + "</div>" +
+              '<div class="code-box">' + RKUI.escapeHtml(a.downloadUrl) + "</div>" +
+              (a.description ? '<p class="card-sub">' + RKUI.escapeHtml(a.description) + "</p>" : "") +
+              '<div class="card-actions">' +
+                '<button type="button" class="btn btn-ok btn-sm btn-grow" data-sub-ok="' + idx + '">' + RKIcons.get("check") + "<span>Approve</span></button>" +
+                '<button type="button" class="btn btn-secondary btn-sm" data-sub-ed="' + idx + '">' + RKIcons.get("edit") + "<span>Edit</span></button>" +
+                '<button type="button" class="btn btn-danger btn-sm" data-sub-no="' + idx + '">' + RKIcons.get("close") + "<span>Reject</span></button>" +
+              "</div>" +
+            "</div>"
+          );
+        }).join("");
+
+        fp.inner.querySelectorAll("[data-sub-ok]").forEach(function (b) {
+          b.addEventListener("click", async function () {
+            const sub = subs[Number(b.getAttribute("data-sub-ok"))];
+            if (!sub) return;
+            b.disabled = true;
+            b.textContent = "Publishing...";
+            try {
+              const catalog = await RKGithub.readCatalogFromGitHub();
+              const apps = Array.isArray(catalog.apps) ? catalog.apps : [];
+              const a = sub.app;
+              const id = a.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-" + Date.now().toString().slice(-4);
+              const item = {
+                id: id,
+                name: a.name,
+                version: a.version || "v1.0",
+                category: a.category || "APKs",
+                fileType: a.fileType || "APK",
+                size: a.size || "",
+                featured: false,
+                iconUrl: a.iconUrl || "",
+                screenshots: [],
+                sha256: "",
+                downloadUrl: a.downloadUrl,
+                githubRepo: a.githubRepo || "",
+                description: a.description || "",
+                changelog: "Community submission by @" + sub.author,
+                updatedAt: new Date().toISOString(),
+                versions: []
+              };
+              apps.unshift(item);
+              await RKGithub.saveCatalogToGitHub({ site: catalog.site || state.site, apps: apps }, "Approve submission: " + a.name);
+              await RKGithub.closeSubmissionIssue(sub.number, "Approved and published on " + DEFAULT_SITE_NAME + ": " + getAppShareUrl(id));
+              state.apps = apps;
+              saveCachedState();
+              renderStore();
+              renderUpdates();
+              RKUI.toast("Approved & published " + a.name, "ok");
+              loadAndPaint();
+            } catch (err) {
+              b.disabled = false;
+              b.textContent = "Retry";
+              RKUI.toast(err.message, "danger");
+            }
+          });
+        });
+
+        fp.inner.querySelectorAll("[data-sub-ed]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            const sub = subs[Number(b.getAttribute("data-sub-ed"))];
+            if (!sub) return;
+            fp.close();
+            openPublishPage(Object.assign({}, sub.app, { _issueNumber: sub.number }));
+          });
+        });
+
+        fp.inner.querySelectorAll("[data-sub-no]").forEach(function (b) {
+          b.addEventListener("click", async function () {
+            const sub = subs[Number(b.getAttribute("data-sub-no"))];
+            if (!sub) return;
+            const yes = await confirmOverlay("Reject " + sub.app.name + "?", "Close this submission without publishing?", "Reject");
+            if (!yes) return;
+            try {
+              await RKGithub.closeSubmissionIssue(sub.number, "Submission closed by reviewer.");
+              RKUI.toast("Rejected " + sub.app.name, "warn");
+              loadAndPaint();
+            } catch (err) { RKUI.toast(err.message, "danger"); }
+          });
+        });
+      } catch (err) {
+        fp.inner.innerHTML = '<div class="empty-box">' + RKUI.escapeHtml(err.message) + "</div>";
+      }
+    }
+
+    loadAndPaint();
+  }
+
   function openSiteBrandingPage() {
     if (!RKGithub.loadConfig().connected) { openOwnerUnlockModal(); return; }
     let logoVal = (state.site && state.site.logoUrl) || "";
-    const curName = (state.site && state.site.name) || "RK Studio";
+    const curName = (state.site && state.site.name) || DEFAULT_SITE_NAME;
 
     const fp = openFullPage({ title: "Site Branding", primaryLabel: "Save Branding" });
     fp.inner.innerHTML =
@@ -448,7 +757,7 @@
         '<button type="button" class="fp-icon-box" id="sbIconBox" aria-label="Website Icon"></button>' +
         '<span class="fp-icon-hint" id="sbIconHint">Tap box to add website icon</span>' +
       "</div>" +
-      '<div class="field"><label>Website Name</label><input type="text" id="sbNameIn" value="' + RKUI.escapeHtml(curName) + '" placeholder="RK Studio" /></div>' +
+      '<div class="field"><label>Website Name</label><input type="text" id="sbNameIn" value="' + RKUI.escapeHtml(curName) + '" placeholder="RKStudio" /></div>' +
       '<p class="card-sub" style="text-align:center;">Supports square image crop, SVG code, and Android Vector XML.</p>';
 
     const iconBox = fp.inner.querySelector("#sbIconBox");
@@ -502,7 +811,7 @@
       fp.primaryBtn.innerHTML = "<span>Saving...</span>";
       try {
         const catalog = await RKGithub.readCatalogFromGitHub();
-        const nextSite = { name: nameIn.value.trim() || "RK Studio", logoUrl: logoVal };
+        const nextSite = { name: nameIn.value.trim() || DEFAULT_SITE_NAME, logoUrl: logoVal };
         await RKGithub.saveCatalogToGitHub({ site: nextSite, apps: catalog.apps }, "Update site branding");
         state.site = nextSite;
         applySiteBranding();
@@ -536,7 +845,7 @@
       fp.inner.innerHTML =
         '<button type="button" class="btn btn-primary btn-full" id="mgAddNew">' + RKIcons.get("upload") + "<span>Publish New Tool</span></button>" +
         state.apps.map(function (a) {
-          const meta = formatMetaLine([a.version, a.fileType, a.size, (a.screenshots && a.screenshots.length) ? (a.screenshots.length + " pics") : ""]);
+          const meta = formatMetaLine([a.version, a.fileType, a.size, (a.versions && a.versions.length) ? ((a.versions.length + 1) + " vers") : ""]);
           return (
             '<div class="update-row">' +
               '<div class="fd-app-ico" style="width:44px;height:44px;">' + iconHtml(a) + "</div>" +
@@ -545,14 +854,21 @@
                 '<div class="card-sub">' + RKUI.escapeHtml(meta || a.category || "Published") + "</div>" +
               "</div>" +
               '<div class="fd-row-act">' +
-                '<button type="button" class="fd-mini-ico" data-mg-ed="' + RKUI.escapeHtml(a.id) + '">' + RKIcons.get("edit") + "</button>" +
-                '<button type="button" class="fd-mini-ico danger" data-mg-del="' + RKUI.escapeHtml(a.id) + '">' + RKIcons.get("trash") + "</button>" +
+                '<button type="button" class="fd-mini-ico" data-mg-sh="' + RKUI.escapeHtml(a.id) + '" title="Share">' + RKIcons.get("share") + "</button>" +
+                '<button type="button" class="fd-mini-ico" data-mg-ed="' + RKUI.escapeHtml(a.id) + '" title="Edit">' + RKIcons.get("edit") + "</button>" +
+                '<button type="button" class="fd-mini-ico danger" data-mg-del="' + RKUI.escapeHtml(a.id) + '" title="Delete">' + RKIcons.get("trash") + "</button>" +
               "</div>" +
             "</div>"
           );
         }).join("");
 
       fp.inner.querySelector("#mgAddNew").addEventListener("click", function () { fp.close(); openPublishPage(null); });
+      fp.inner.querySelectorAll("[data-mg-sh]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          const app = state.apps.find(function (x) { return x.id === b.getAttribute("data-mg-sh"); });
+          if (app) shareApp(app);
+        });
+      });
       fp.inner.querySelectorAll("[data-mg-ed]").forEach(function (b) {
         b.addEventListener("click", function () {
           const app = state.apps.find(function (x) { return x.id === b.getAttribute("data-mg-ed"); });
@@ -573,6 +889,8 @@
   function openPublishPage(editApp) {
     if (!RKGithub.loadConfig().connected) { openOwnerUnlockModal(); return; }
     const a = editApp || {};
+    const isEdit = Boolean(a.id);
+    const linkedIssue = a._issueNumber || 0;
     let iconData = a.iconUrl || "";
     let sha256 = a.sha256 || "";
     let selCat = a.category || "APKs";
@@ -583,8 +901,8 @@
     let ssUploading = false;
 
     const fp = openFullPage({
-      title: editApp ? ("Edit " + a.name) : "Publish Tool",
-      primaryLabel: editApp ? "Save Changes" : "Publish"
+      title: isEdit ? ("Edit " + a.name) : "Publish Tool",
+      primaryLabel: isEdit ? "Save Changes" : "Publish"
     });
 
     fp.inner.innerHTML =
@@ -798,11 +1116,8 @@
     const copyCmdBtn = root.querySelector("#pubCopyCmdBtn");
 
     cancelUpBtn.addEventListener("click", function () {
-      if (activeAbort && typeof activeAbort.cancel === "function") {
-        activeAbort.cancel();
-      } else if (activeAbort) {
-        activeAbort.aborted = true;
-      }
+      if (activeAbort && typeof activeAbort.cancel === "function") activeAbort.cancel();
+      else if (activeAbort) activeAbort.aborted = true;
     });
     copyCmdBtn.addEventListener("click", function () {
       if (lastTermuxCmd) RKUI.copyText(lastTermuxCmd, "Termux command copied");
@@ -810,10 +1125,11 @@
     fp.el.querySelector("#fpTopClose").addEventListener("click", function () {
       if (activeAbort && activeAbort.cancel) activeAbort.cancel();
     });
-    const fpCan = fp.el.querySelector("#fpCancelBtn");
-    if (fpCan) fpCan.addEventListener("click", function () {
-      if (activeAbort && activeAbort.cancel) activeAbort.cancel();
-    });
+    if (fp.secondaryBtn) {
+      fp.secondaryBtn.addEventListener("click", function () {
+        if (activeAbort && activeAbort.cancel) activeAbort.cancel();
+      });
+    }
 
     root.querySelector("#pubPickFileBtn").addEventListener("click", function () {
       if (fileUploading) { RKUI.toast("Upload already running", "warn"); return; }
@@ -895,15 +1211,31 @@
         const catalog = await RKGithub.readCatalogFromGitHub();
         const apps = Array.isArray(catalog.apps) ? catalog.apps : [];
         const name = nameIn.value.trim();
+        const newVer = root.querySelector("#pubVer").value.trim();
+        const newUrl = urlIn.value.trim();
         const id = a.id || (name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-" + Date.now().toString().slice(-4));
         const prevIdx = apps.findIndex(function (x) { return x.id === id; });
         const prev = prevIdx >= 0 ? apps[prevIdx] : null;
         if (isFeatured) apps.forEach(function (x) { x.featured = false; });
 
+        const historyVers = prev && Array.isArray(prev.versions) ? prev.versions.slice() : [];
+        if (prev && prev.downloadUrl && (prev.downloadUrl !== newUrl || (prev.version && newVer && prev.version !== newVer))) {
+          const already = historyVers.some(function (v) { return v.downloadUrl === prev.downloadUrl; });
+          if (!already) {
+            historyVers.unshift({
+              version: prev.version || "Previous",
+              downloadUrl: prev.downloadUrl,
+              size: prev.size || "",
+              sha256: prev.sha256 || "",
+              updatedAt: prev.updatedAt || ""
+            });
+          }
+        }
+
         const item = {
           id: id,
           name: name,
-          version: root.querySelector("#pubVer").value.trim(),
+          version: newVer,
           category: selCat,
           fileType: selType,
           size: root.querySelector("#pubSize").value.trim(),
@@ -911,17 +1243,21 @@
           iconUrl: iconData,
           screenshots: screenshots,
           sha256: sha256,
-          downloadUrl: urlIn.value.trim(),
-          githubRepo: prev ? (prev.githubRepo || "") : "",
+          downloadUrl: newUrl,
+          githubRepo: prev ? (prev.githubRepo || a.githubRepo || "") : (a.githubRepo || ""),
           description: root.querySelector("#pubDesc").value.trim(),
           changelog: root.querySelector("#pubLog").value.trim(),
           updatedAt: new Date().toISOString(),
-          versions: prev && Array.isArray(prev.versions) ? prev.versions : []
+          versions: historyVers.slice(0, 12)
         };
         if (prevIdx >= 0) apps[prevIdx] = item;
         else apps.unshift(item);
 
-        await RKGithub.saveCatalogToGitHub({ site: catalog.site || state.site, apps: apps }, (editApp ? "Update " : "Publish ") + name);
+        await RKGithub.saveCatalogToGitHub({ site: catalog.site || state.site, apps: apps }, (isEdit ? "Update " : "Publish ") + name);
+        if (linkedIssue) {
+          await RKGithub.closeSubmissionIssue(linkedIssue, "Published on " + DEFAULT_SITE_NAME + ": " + getAppShareUrl(id)).catch(function () {});
+          refreshInboxCount();
+        }
         state.apps = apps;
         saveCachedState();
         renderStore();
@@ -930,7 +1266,7 @@
         RKUI.toast("Published " + name, "ok");
       } catch (err) {
         RKUI.toast(err.message, "danger");
-        saveBtn.innerHTML = RKIcons.get("upload") + "<span>" + (editApp ? "Retry Save" : "Retry Publish") + "</span>";
+        saveBtn.innerHTML = RKIcons.get("upload") + "<span>" + (isEdit ? "Retry Save" : "Retry Publish") + "</span>";
         syncPublishReady();
       }
     });
@@ -1031,6 +1367,7 @@
         saveCachedState();
         renderStore();
         renderUpdates();
+        tryOpenDeepLink();
       }
     } catch (e) {}
     RKMaven.syncRemote(function () { renderUpdates(); });
@@ -1045,9 +1382,16 @@
     hydrateIcons();
     RKDownloader.wire();
     RKMaven.wire();
+    RKExplore.wire({
+      onStartDownload: startDownload,
+      onQuickPublish: function (prefill) { openPublishPage(prefill); }
+    });
 
     renderStore();
     renderUpdates();
+    tryOpenDeepLink();
+
+    document.getElementById("publicSubmitBtn").addEventListener("click", openSubmitToolPage);
 
     const drawer = document.getElementById("searchDrawer");
     const searchIn = document.getElementById("globalSearch");
@@ -1070,15 +1414,21 @@
       renderUpdates();
     });
     searchIn.addEventListener("keydown", function (ev) {
-      if (ev.key === "Enter" && searchIn.value.indexOf(":") !== -1) {
+      if (ev.key !== "Enter") return;
+      const val = searchIn.value.trim();
+      if (!val) return;
+      if (val.indexOf(":") !== -1) {
         ev.preventDefault();
         switchTab("maven");
         const box = document.getElementById("mvnResolverBox");
         const coordIn = document.getElementById("mvnCoordInput");
         const findBtn = document.getElementById("mvnSearchBtn");
         if (box) box.classList.remove("hidden");
-        if (coordIn) coordIn.value = searchIn.value.trim();
+        if (coordIn) coordIn.value = val;
         if (findBtn) findBtn.click();
+      } else if (state.tab === "explore") {
+        ev.preventDefault();
+        RKExplore.search(val);
       }
     });
 
@@ -1111,6 +1461,7 @@
     const fabWrap = document.getElementById("fabWrap");
     document.getElementById("fabMainBtn").addEventListener("click", function () { fabWrap.classList.toggle("open"); });
     document.getElementById("fabPublishBtn").addEventListener("click", function () { fabWrap.classList.remove("open"); openPublishPage(null); });
+    document.getElementById("fabInboxBtn").addEventListener("click", function () { fabWrap.classList.remove("open"); openSubmissionsInboxPage(); });
     document.getElementById("fabManageBtn").addEventListener("click", function () { fabWrap.classList.remove("open"); openManagePublishedPage(); });
     document.getElementById("fabBrandBtn").addEventListener("click", function () { fabWrap.classList.remove("open"); openSiteBrandingPage(); });
     document.getElementById("fabSyncGhBtn").addEventListener("click", function () { fabWrap.classList.remove("open"); openImportGitHubModal(); });
