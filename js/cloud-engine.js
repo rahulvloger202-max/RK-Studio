@@ -1,0 +1,436 @@
+window.RKCloud = (function () {
+  "use strict";
+
+  const CFG = window.RK_CONFIG || {};
+  const MASTER_API = String(CFG.masterApi || "https://rk-studio-api.onrender.com").replace(/\/+$/, "");
+  const ADMIN_EMAIL = String(CFG.adminEmail || "r45774092@gmail.com").toLowerCase().trim();
+  const MAX_CLOUD_BYTES = 100 * 1024 * 1024;
+  const STARS_KEY = "rk_stars_v2";
+
+  let ready = false;
+  let auth = null;
+  let db = null;
+  let currentUser = null;
+  let listeners = [];
+
+  function isAdminEmail(email) {
+    return Boolean(email && String(email).toLowerCase().trim() === ADMIN_EMAIL);
+  }
+
+  function mapUser(fbUser) {
+    if (!fbUser) return null;
+    const providers = (fbUser.providerData || []).map(function (p) { return p.providerId; });
+    return {
+      uid: fbUser.uid,
+      email: fbUser.email || "",
+      name: fbUser.displayName || (fbUser.email ? fbUser.email.split("@")[0] : "Developer"),
+      emailVerified: Boolean(fbUser.emailVerified),
+      isGoogleOnly: providers.indexOf("google.com") !== -1 && providers.indexOf("password") === -1,
+      isAdmin: isAdminEmail(fbUser.email)
+    };
+  }
+
+  function notify() {
+    listeners.forEach(function (fn) {
+      try { fn(currentUser); } catch (e) {}
+    });
+  }
+
+  function init() {
+    if (ready) return true;
+    const fbCfg = CFG.firebase;
+    if (!fbCfg || !fbCfg.apiKey || typeof firebase === "undefined") return false;
+    try {
+      if (!firebase.apps.length) firebase.initializeApp(fbCfg);
+      auth = firebase.auth();
+      db = firebase.firestore();
+      ready = true;
+      auth.onAuthStateChanged(function (fbUser) {
+        currentUser = mapUser(fbUser);
+        notify();
+      });
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function onAuthChange(fn) {
+    if (typeof fn === "function") listeners.push(fn);
+  }
+
+  function isReady() {
+    return ready || init();
+  }
+
+  function getUser() {
+    return currentUser;
+  }
+
+  async function getIdToken() {
+    if (!isReady() || !auth || !auth.currentUser) return "";
+    return await auth.currentUser.getIdToken();
+  }
+
+  async function signIn(email, password) {
+    if (!isReady()) throw new Error("Cloud auth is still loading. Check internet and retry.");
+    const cred = await auth.signInWithEmailAndPassword(String(email || "").trim(), String(password || ""));
+    currentUser = mapUser(cred.user);
+    notify();
+    return currentUser;
+  }
+
+  async function signUp(name, email, password) {
+    if (!isReady()) throw new Error("Cloud auth is still loading. Check internet and retry.");
+    const cred = await auth.createUserWithEmailAndPassword(String(email || "").trim(), String(password || ""));
+    if (name && cred.user && cred.user.updateProfile) {
+      await cred.user.updateProfile({ displayName: String(name).trim() });
+    }
+    if (cred.user && cred.user.sendEmailVerification) {
+      cred.user.sendEmailVerification().catch(function () {});
+    }
+    currentUser = mapUser(auth.currentUser || cred.user);
+    notify();
+    return currentUser;
+  }
+
+  async function signInWithGoogle() {
+    if (!isReady()) throw new Error("Cloud auth is still loading.");
+    const provider = new firebase.auth.GoogleAuthProvider();
+    const res = await auth.signInWithPopup(provider);
+    currentUser = mapUser(res.user);
+    notify();
+    return currentUser;
+  }
+
+  async function sendPasswordReset(email) {
+    if (!isReady()) throw new Error("Cloud auth is unavailable.");
+    const clean = String(email || "").trim();
+    if (!clean) throw new Error("Enter your email address.");
+    await auth.sendPasswordResetEmail(clean);
+  }
+
+  async function updateDisplayName(newName) {
+    if (!isReady() || !auth.currentUser) throw new Error("Sign in first.");
+    const clean = String(newName || "").trim();
+    if (!clean) throw new Error("Enter a valid name.");
+    await auth.currentUser.updateProfile({ displayName: clean });
+    currentUser = mapUser(auth.currentUser);
+    notify();
+    return currentUser;
+  }
+
+  async function sendVerificationEmail() {
+    if (!isReady() || !auth.currentUser) throw new Error("Sign in first.");
+    await auth.currentUser.sendEmailVerification();
+  }
+
+  async function signOut() {
+    if (isReady() && auth) await auth.signOut();
+    currentUser = null;
+    notify();
+  }
+
+  function normalizeCloudApp(docId, data) {
+    const d = data || {};
+    const ts = typeof d.updatedAt === "number" ? new Date(d.updatedAt).toISOString()
+      : (typeof d.createdAt === "number" ? new Date(d.createdAt).toISOString() : String(d.updatedAt || ""));
+    return {
+      id: "cloud-" + docId,
+      cloudId: docId,
+      source: "cloud",
+      name: String(d.name || "Untitled"),
+      version: String(d.version || "v1.0"),
+      category: String(d.category || "Tools"),
+      fileType: String(d.fileType || "APK").toUpperCase(),
+      size: String(d.size || ""),
+      featured: Boolean(d.featured),
+      isOfficial: Boolean(d.isOfficial),
+      status: String(d.status || "approved"),
+      iconUrl: String(d.iconUrl || ""),
+      screenshots: Array.isArray(d.screenshots) ? d.screenshots : [],
+      sha256: String(d.sha256 || ""),
+      downloadUrl: String(d.downloadUrl || ""),
+      githubRepo: String(d.githubRepo || ""),
+      description: String(d.description || ""),
+      changelog: String(d.changelog || ""),
+      authorUid: String(d.authorUid || ""),
+      authorName: String(d.authorName || "Developer"),
+      downloads: Number(d.downloads || 0),
+      stars: Number(d.stars || 0),
+      updatedAt: ts,
+      versions: Array.isArray(d.versions) ? d.versions : []
+    };
+  }
+
+  async function fetchCloudApps(includeAllForAdmin) {
+    if (!isReady()) return [];
+    const list = [];
+    const seen = new Set();
+
+    function collect(snap) {
+      snap.forEach(function (doc) {
+        if (seen.has(doc.id)) return;
+        seen.add(doc.id);
+        list.push(normalizeCloudApp(doc.id, doc.data()));
+      });
+    }
+
+    try {
+      if (includeAllForAdmin && currentUser && currentUser.isAdmin) {
+        collect(await db.collection("apps").get());
+      } else {
+        collect(await db.collection("apps").where("status", "==", "approved").get());
+        if (currentUser) {
+          try {
+            collect(await db.collection("apps").where("authorUid", "==", currentUser.uid).get());
+          } catch (e) {}
+        }
+      }
+    } catch (e) {
+      try {
+        const res = await fetch(MASTER_API + "/api/v1/apps");
+        if (res.ok) {
+          const json = await res.json();
+          (Array.isArray(json.apps) ? json.apps : []).forEach(function (a) {
+            if (a && a.id && !seen.has(a.id)) {
+              seen.add(a.id);
+              list.push(normalizeCloudApp(a.id, a));
+            }
+          });
+        }
+      } catch (e2) {}
+    }
+
+    list.sort(function (a, b) { return (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0); });
+    return list;
+  }
+
+  async function saveCloudApp(item, existingCloudId) {
+    if (!isReady() || !currentUser) throw new Error("Sign in to publish.");
+    const now = Date.now();
+    const record = {
+      name: String(item.name || "").trim(),
+      version: String(item.version || "v1.0").trim(),
+      category: String(item.category || "APKs"),
+      fileType: String(item.fileType || "APK").toUpperCase(),
+      size: String(item.size || "").trim(),
+      iconUrl: String(item.iconUrl || ""),
+      screenshots: Array.isArray(item.screenshots) ? item.screenshots.slice(0, 8) : [],
+      sha256: String(item.sha256 || ""),
+      downloadUrl: String(item.downloadUrl || "").trim(),
+      githubRepo: String(item.githubRepo || "").trim(),
+      description: String(item.description || "").trim(),
+      changelog: String(item.changelog || "").trim(),
+      versions: Array.isArray(item.versions) ? item.versions.slice(0, 12) : [],
+      updatedAt: now
+    };
+
+    if (existingCloudId) {
+      if (currentUser.isAdmin) {
+        if (item.featured !== undefined) record.featured = Boolean(item.featured);
+        if (item.isOfficial !== undefined) record.isOfficial = Boolean(item.isOfficial);
+        if (item.status) record.status = item.status;
+      }
+      await db.collection("apps").doc(existingCloudId).update(record);
+      return existingCloudId;
+    }
+
+    record.authorUid = currentUser.uid;
+    record.authorName = currentUser.name;
+    record.authorEmail = currentUser.email;
+    record.status = currentUser.isAdmin ? "approved" : "pending";
+    record.featured = Boolean(currentUser.isAdmin && item.featured);
+    record.isOfficial = Boolean(currentUser.isAdmin);
+    record.downloads = 0;
+    record.stars = 0;
+    record.createdAt = now;
+    const ref = await db.collection("apps").add(record);
+    return ref.id;
+  }
+
+  async function moderateCloudApp(cloudId, patch) {
+    if (!isReady() || !currentUser || !currentUser.isAdmin) throw new Error("Sign in with admin account to moderate.");
+    await db.collection("apps").doc(cloudId).update(patch);
+  }
+
+  async function deleteCloudApp(cloudId) {
+    if (!isReady() || !currentUser) throw new Error("Sign in required.");
+    await db.collection("apps").doc(cloudId).delete();
+  }
+
+  function incrementDownload(cloudId) {
+    if (!isReady() || !cloudId) return;
+    db.collection("apps").doc(cloudId).update({
+      downloads: firebase.firestore.FieldValue.increment(1)
+    }).catch(function () {});
+  }
+
+  function hasStarred(appId) {
+    try { return Boolean(JSON.parse(localStorage.getItem(STARS_KEY) || "{}")[appId]); }
+    catch (e) { return false; }
+  }
+
+  async function toggleStar(app) {
+    let map = {};
+    try { map = JSON.parse(localStorage.getItem(STARS_KEY) || "{}"); } catch (e) {}
+    const was = Boolean(map[app.id]);
+    if (was) delete map[app.id]; else map[app.id] = true;
+    try { localStorage.setItem(STARS_KEY, JSON.stringify(map)); } catch (e) {}
+
+    if (app.cloudId && isReady()) {
+      await db.collection("apps").doc(app.cloudId).update({
+        stars: firebase.firestore.FieldValue.increment(was ? -1 : 1)
+      }).catch(function () {});
+    }
+    return !was;
+  }
+
+  async function uploadViaMasterApi(file, onProgress, abortCtrl) {
+    if (!file) throw new Error("Select a file first.");
+    if (file.size > MAX_CLOUD_BYTES) throw new Error("File exceeds 100 MB limit.");
+    const token = await getIdToken();
+    if (!token) throw new Error("Sign in first to upload.");
+
+    return new Promise(function (resolve, reject) {
+      const xhr = new XMLHttpRequest();
+      const startedAt = Date.now();
+      xhr.open("POST", MASTER_API + "/api/v1/upload?filename=" + encodeURIComponent(file.name), true);
+      xhr.setRequestHeader("Authorization", "Bearer " + token);
+      xhr.setRequestHeader("Content-Type", "application/octet-stream");
+
+      if (abortCtrl) {
+        abortCtrl.cancel = function () {
+          abortCtrl.aborted = true;
+          try { xhr.abort(); } catch (e) {}
+        };
+      }
+      if (xhr.upload && typeof onProgress === "function") {
+        xhr.upload.onprogress = function (ev) {
+          if (ev.lengthComputable && ev.total > 0) {
+            const pct = Math.min(99, Math.round((ev.loaded / ev.total) * 100));
+            const secs = Math.max(0.25, (Date.now() - startedAt) / 1000);
+            const speed = RKUI.formatBytes(ev.loaded / secs) + "/s";
+            onProgress({
+              pct: pct,
+              stage: pct < 99 ? (RKUI.formatBytes(ev.loaded) + " / " + RKUI.formatBytes(ev.total) + " • " + speed) : "Finalizing on RK Cloud..."
+            });
+          }
+        };
+      }
+      xhr.onload = function () {
+        let data = {};
+        try { data = JSON.parse(xhr.responseText || "{}"); } catch (e) {}
+        if (xhr.status >= 200 && xhr.status < 300 && data.ok) {
+          if (onProgress) onProgress({ pct: 100, stage: "Hosted (" + data.size + ")" });
+          resolve(data);
+        } else {
+          reject(new Error(data.error || ("Server error (" + xhr.status + ")")));
+        }
+      };
+      xhr.onabort = function () {
+        const ab = new Error("Upload cancelled");
+        ab.name = "AbortError";
+        reject(ab);
+      };
+      xhr.onerror = function () {
+        reject(new Error("Render server is waking up or unreachable. Retry in 15s."));
+      };
+      xhr.send(file);
+    });
+  }
+
+  async function checkMasterHealth() {
+    const t0 = Date.now();
+    const res = await fetch(MASTER_API + "/api/v1/health");
+    const ms = Date.now() - t0;
+    const data = await res.json().catch(function () { return {}; });
+    if (!res.ok || !data.ok) throw new Error("API status " + res.status);
+    return Object.assign({ latencyMs: ms }, data);
+  }
+
+  function randomHex(len) {
+    const arr = new Uint8Array(len);
+    crypto.getRandomValues(arr);
+    return Array.from(arr).map(function (b) { return b.toString(16).padStart(2, "0"); }).join("");
+  }
+
+  async function sha256Hex(str) {
+    const buf = new TextEncoder().encode(String(str));
+    const hash = await crypto.subtle.digest("SHA-256", buf);
+    return Array.from(new Uint8Array(hash)).map(function (b) { return b.toString(16).padStart(2, "0"); }).join("");
+  }
+
+  async function listCloudTokens() {
+    if (!isReady() || !currentUser) return [];
+    const snap = await db.collection("tokens").where("ownerUid", "==", currentUser.uid).get();
+    const list = [];
+    snap.forEach(function (doc) {
+      list.push(Object.assign({ id: doc.id }, doc.data()));
+    });
+    list.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+    return list;
+  }
+
+  async function createCloudToken(label, scopes) {
+    if (!isReady() || !currentUser) throw new Error("Sign in first.");
+    const raw = "rk_pat_" + randomHex(20);
+    const hash = await sha256Hex(raw);
+    const entry = {
+      ownerUid: currentUser.uid,
+      ownerEmail: currentUser.email,
+      label: String(label || "Termux CLI").trim().slice(0, 50),
+      prefix: raw.slice(0, 14) + "..." + raw.slice(-4),
+      scopes: Array.isArray(scopes) && scopes.length ? scopes : ["read:catalog", "publish:releases"],
+      revoked: false,
+      createdAt: Date.now()
+    };
+    await db.collection("tokens").doc(hash).set(entry);
+    return { id: hash, secret: raw, entry: entry };
+  }
+
+  async function revokeCloudToken(hashId) {
+    if (!isReady() || !currentUser) throw new Error("Sign in required.");
+    await db.collection("tokens").doc(hashId).delete();
+  }
+
+  async function verifyPatOnServer(secret) {
+    const res = await fetch(MASTER_API + "/api/v1/whoami", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + String(secret || "").trim() }
+    });
+    const data = await res.json().catch(function () { return {}; });
+    if (!res.ok || !data.ok) throw new Error(data.error || ("HTTP " + res.status));
+    return data;
+  }
+
+  return {
+    MASTER_API: MASTER_API,
+    MAX_CLOUD_BYTES: MAX_CLOUD_BYTES,
+    init: init,
+    isReady: isReady,
+    onAuthChange: onAuthChange,
+    getUser: getUser,
+    getIdToken: getIdToken,
+    signIn: signIn,
+    signUp: signUp,
+    signInWithGoogle: signInWithGoogle,
+    sendPasswordReset: sendPasswordReset,
+    updateDisplayName: updateDisplayName,
+    sendVerificationEmail: sendVerificationEmail,
+    signOut: signOut,
+    fetchCloudApps: fetchCloudApps,
+    saveCloudApp: saveCloudApp,
+    moderateCloudApp: moderateCloudApp,
+    deleteCloudApp: deleteCloudApp,
+    incrementDownload: incrementDownload,
+    hasStarred: hasStarred,
+    toggleStar: toggleStar,
+    uploadViaMasterApi: uploadViaMasterApi,
+    checkMasterHealth: checkMasterHealth,
+    listCloudTokens: listCloudTokens,
+    createCloudToken: createCloudToken,
+    revokeCloudToken: revokeCloudToken,
+    verifyPatOnServer: verifyPatOnServer
+  };
+})();

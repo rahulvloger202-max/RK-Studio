@@ -1,13 +1,14 @@
 window.RKGithub = (function () {
   "use strict";
 
-  const LS_KEY = "rk_hub_gh_v2";
+  const LS_KEY = "rk_hub_gh_v3";
   const DEFAULT_OWNER = "rahulvloger202-max";
   const DEFAULT_REPO = "RK-Studio";
   const MAX_DIRECT_REPO_BYTES = 50 * 1024 * 1024;
 
   function loadConfig() {
     try {
+      localStorage.removeItem("rk_hub_gh_v2");
       const raw = localStorage.getItem(LS_KEY);
       const parsed = raw ? JSON.parse(raw) : {};
       return {
@@ -119,45 +120,56 @@ window.RKGithub = (function () {
   }
 
   async function fetchFreshSha(cfg, path) {
-    const url = "https://api.github.com/repos/" + encodeURIComponent(cfg.owner) + "/" + encodeURIComponent(cfg.repo) + "/contents/" + path + "?ref=" + encodeURIComponent(cfg.branch) + "&_t=" + Date.now();
+    const url = "https://api.github.com/repos/" + encodeURIComponent(cfg.owner) + "/" + encodeURIComponent(cfg.repo) +
+      "/contents/" + path + "?ref=" + encodeURIComponent(cfg.branch) + "&_t=" + Date.now();
     const cur = await fetch(url, { headers: headers(cfg.token), cache: "no-store" });
     if (!cur.ok) return "";
     const data = await cur.json().catch(function () { return {}; });
     return data.sha || "";
   }
 
-  async function verifyAndConnect(token, repoName, branchName) {
+  async function verifyAndConnect(token, repoInput, branchName) {
     const cleanToken = String(token || "").trim();
-    const cleanRepo = String(repoName || DEFAULT_REPO).trim().replace(/[^a-zA-Z0-9._-]/g, "-");
+    const rawRepo = String(repoInput || "").trim()
+      .replace(/^https?:\/\/github\.com\//i, "")
+      .replace(/\.git$/i, "")
+      .replace(/^\/+|\/+$/g, "");
+    const parts = rawRepo.split("/").filter(Boolean);
+    const repoName = parts.length >= 2 ? parts[1] : (parts[0] || "");
     const cleanBranch = String(branchName || "main").trim() || "main";
+
     if (!cleanToken) throw new Error("Enter GitHub Personal Access Token.");
+    if (!repoName) throw new Error("Enter your GitHub repository name (e.g. RK-Studio).");
 
     const uRes = await fetch("https://api.github.com/user?_t=" + Date.now(), { headers: headers(cleanToken), cache: "no-store" });
     if (!uRes.ok) throw new Error("Invalid GitHub token (" + uRes.status + ").");
     const user = await uRes.json();
     const owner = String(user.login || "");
     if (owner.toLowerCase() !== DEFAULT_OWNER.toLowerCase()) {
-      throw new Error("Only @" + DEFAULT_OWNER + " can unlock Studio.");
+      throw new Error("Only @" + DEFAULT_OWNER + " can unlock Owner Mode.");
+    }
+    if (repoName.toLowerCase() !== DEFAULT_REPO.toLowerCase()) {
+      throw new Error("Repository name mismatch. Enter exact repo name.");
     }
 
-    const rRes = await fetch("https://api.github.com/repos/" + encodeURIComponent(owner) + "/" + encodeURIComponent(cleanRepo) + "?_t=" + Date.now(), {
+    const rRes = await fetch("https://api.github.com/repos/" + encodeURIComponent(owner) + "/" + encodeURIComponent(repoName) + "?_t=" + Date.now(), {
       headers: headers(cleanToken),
       cache: "no-store"
     });
-    if (!rRes.ok) throw new Error("Repo access failed (" + rRes.status + ").");
+    if (!rRes.ok) throw new Error("Repo not found or token lacks access (" + rRes.status + ").");
     const rInfo = await rRes.json();
     if (rInfo.permissions && rInfo.permissions.push === false) {
       throw new Error("Token missing repo write permission.");
     }
 
-    const cfg = { token: cleanToken, owner: owner, repo: cleanRepo, branch: rInfo.default_branch || cleanBranch, connected: true };
+    const cfg = { token: cleanToken, owner: owner, repo: rInfo.name || repoName, branch: rInfo.default_branch || cleanBranch, connected: true };
     saveConfig(cfg);
     return cfg;
   }
 
   async function upsertRepoFile(path, base64Content, commitMsg, onProgress, abortCtrl) {
     const cfg = loadConfig();
-    if (!cfg.connected) throw new Error("Unlock Studio first.");
+    if (!cfg.connected) throw new Error("Unlock Owner Mode first.");
     const putUrl = "https://api.github.com/repos/" + encodeURIComponent(cfg.owner) + "/" + encodeURIComponent(cfg.repo) + "/contents/" + path;
 
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -190,16 +202,16 @@ window.RKGithub = (function () {
 
   async function readCatalogFromGitHub() {
     const cfg = loadConfig();
-    if (!cfg.connected) throw new Error("Studio locked.");
-    const url = "https://api.github.com/repos/" + encodeURIComponent(cfg.owner) + "/" + encodeURIComponent(cfg.repo) + "/contents/data/catalog.json?ref=" + encodeURIComponent(cfg.branch) + "&_t=" + Date.now();
+    if (!cfg.connected) throw new Error("Owner Mode locked.");
+    const url = "https://api.github.com/repos/" + encodeURIComponent(cfg.owner) + "/" + encodeURIComponent(cfg.repo) +
+      "/contents/data/catalog.json?ref=" + encodeURIComponent(cfg.branch) + "&_t=" + Date.now();
     const res = await fetch(url, { headers: headers(cfg.token), cache: "no-store" });
-    if (res.status === 404) return { updatedAt: new Date().toISOString(), site: null, apps: [] };
+    if (res.status === 404) return { updatedAt: new Date().toISOString(), apps: [] };
     if (!res.ok) throw new Error("Catalog read failed (" + res.status + ").");
     const json = await res.json();
     const parsed = JSON.parse(base64ToText(json.content || ""));
     return {
       updatedAt: parsed.updatedAt || "",
-      site: parsed.site || null,
       apps: Array.isArray(parsed.apps) ? parsed.apps : []
     };
   }
@@ -207,7 +219,6 @@ window.RKGithub = (function () {
   async function saveCatalogToGitHub(catalogObj, message) {
     const clean = {
       updatedAt: new Date().toISOString(),
-      site: catalogObj.site || undefined,
       apps: Array.isArray(catalogObj.apps) ? catalogObj.apps : []
     };
     const b64 = textToBase64(JSON.stringify(clean, null, 2) + "\n");
@@ -216,11 +227,11 @@ window.RKGithub = (function () {
 
   async function uploadPackageFile(file, versionTag, onProgress, abortCtrl) {
     const cfg = loadConfig();
-    if (!cfg.connected) throw new Error("Unlock Studio first.");
+    if (!cfg.connected) throw new Error("Unlock Owner Mode first.");
     const safeTag = String(versionTag || "v1.0").trim().replace(/[^a-zA-Z0-9._-]/g, "-") || "v1.0";
     const safeName = String(file.name || "tool.bin").replace(/[^a-zA-Z0-9._-]/g, "_");
     const sizeText = RKUI.formatBytes(file.size);
-    const termuxCmd = 'bash /sdcard/RK-Studio/rk-upload.sh "' + file.name + '" "' + safeName.replace(/\.[^.]+$/, "") + '" "' + safeTag + '" "APKs"';
+    const termuxCmd = 'bash /sdcard/RK-Studio/rk-upload.sh "' + file.name + '"';
 
     if (file.size > MAX_DIRECT_REPO_BYTES) {
       return { useTermux: true, size: sizeText, command: termuxCmd };
@@ -234,7 +245,7 @@ window.RKGithub = (function () {
       ab.name = "AbortError";
       throw ab;
     }
-    if (onProgress) onProgress({ stage: "Connecting to GitHub...", pct: 15 });
+    if (onProgress) onProgress({ stage: "Uploading to GitHub...", pct: 15 });
     const path = "uploads/" + safeTag + "/" + Date.now() + "_" + safeName;
     const res = await upsertRepoFile(path, b64, "Upload " + safeName + " (" + safeTag + ")", function (pct, loaded, total, startedAt) {
       const ratio = total > 0 ? Math.min(1, loaded / total) : (pct / 100);
@@ -261,7 +272,7 @@ window.RKGithub = (function () {
 
   async function listUploadAssets() {
     const cfg = loadConfig();
-    if (!cfg.connected) throw new Error("Studio locked.");
+    if (!cfg.connected) throw new Error("Owner Mode locked.");
     const res = await fetch(
       "https://api.github.com/repos/" + encodeURIComponent(cfg.owner) + "/" + encodeURIComponent(cfg.repo) + "/releases/tags/rk-uploads?_t=" + Date.now(),
       { headers: headers(cfg.token), cache: "no-store" }
@@ -320,6 +331,7 @@ window.RKGithub = (function () {
               fileType: meta.fileType,
               size: RKUI.formatBytes(bytes),
               featured: isPrimx,
+              isOfficial: true,
               iconUrl: isPrimx ? "builtin:primx" : "",
               screenshots: [],
               sha256: "",
@@ -339,104 +351,6 @@ window.RKGithub = (function () {
     return Array.from(dedup.values());
   }
 
-  function buildSubmissionIssueUrl(payload) {
-    const clean = {
-      name: String(payload.name || "").trim(),
-      version: String(payload.version || "").trim(),
-      category: String(payload.category || "APKs").trim(),
-      fileType: String(payload.fileType || "APK").trim(),
-      size: String(payload.size || "").trim(),
-      downloadUrl: String(payload.downloadUrl || "").trim(),
-      iconUrl: String(payload.iconUrl || "").trim(),
-      githubRepo: String(payload.githubRepo || "").trim(),
-      description: String(payload.description || "").trim()
-    };
-    const title = "[RK-SUBMIT] " + clean.name + (clean.version ? (" " + clean.version) : "");
-    const body =
-      "### RKStudio Community Submission\n\n" +
-      "- **Name:** " + clean.name + "\n" +
-      "- **Category:** " + clean.category + " (" + clean.fileType + ")\n" +
-      "- **Download URL:** " + clean.downloadUrl + "\n\n" +
-      "```rkstudio\n" +
-      JSON.stringify(clean, null, 2) + "\n" +
-      "```\n";
-    return "https://github.com/" + DEFAULT_OWNER + "/" + DEFAULT_REPO + "/issues/new?title=" +
-      encodeURIComponent(title) + "&body=" + encodeURIComponent(body);
-  }
-
-  function parseSubmissionBody(issue) {
-    const body = String((issue && issue.body) || "");
-    const m = body.match(/```rkstudio\s*([\s\S]*?)```/i) || body.match(/```json\s*([\s\S]*?)```/i);
-    if (m && m[1]) {
-      try {
-        const obj = JSON.parse(m[1].trim());
-        if (obj && obj.name && obj.downloadUrl) return obj;
-      } catch (e) {}
-    }
-    const urlMatch = body.match(/https?:\/\/[^\s)>"']+/i);
-    const titleName = String((issue && issue.title) || "").replace(/^[RK-SUBMIT]\s*/i, "").trim();
-    if (!titleName || !urlMatch) return null;
-    return {
-      name: titleName,
-      version: "",
-      category: "APKs",
-      fileType: /\.apk$/i.test(urlMatch[0]) ? "APK" : "ZIP",
-      size: "",
-      downloadUrl: urlMatch[0],
-      iconUrl: "",
-      githubRepo: "",
-      description: body.replace(/[#*`]/g, "").trim().slice(0, 180)
-    };
-  }
-
-  async function fetchPendingSubmissions() {
-    const cfg = loadConfig();
-    if (!cfg.connected) throw new Error("Studio locked.");
-    const url = "https://api.github.com/repos/" + encodeURIComponent(cfg.owner) + "/" + encodeURIComponent(cfg.repo) +
-      "/issues?state=open&per_page=30&_t=" + Date.now();
-    const res = await fetch(url, { headers: headers(cfg.token), cache: "no-store" });
-    if (!res.ok) throw new Error("Submissions load failed (" + res.status + ").");
-    const list = await res.json();
-    if (!Array.isArray(list)) return [];
-
-    const out = [];
-    list.forEach(function (it) {
-      if (!it || it.pull_request) return;
-      const isSub = /^[RK-SUBMIT]/i.test(String(it.title || "")) || String(it.body || "").indexOf("```rkstudio") !== -1;
-      if (!isSub) return;
-      const app = parseSubmissionBody(it);
-      if (!app) return;
-      out.push({
-        number: it.number,
-        author: (it.user && it.user.login) || "community",
-        createdAt: it.created_at || "",
-        htmlUrl: it.html_url || "",
-        app: app
-      });
-    });
-    return out;
-  }
-
-  async function closeSubmissionIssue(issueNumber, commentText) {
-    const cfg = loadConfig();
-    if (!cfg.connected) throw new Error("Studio locked.");
-    const base = "[https://api.github.com/repos/](https://api.github.com/repos/)" + encodeURIComponent(cfg.owner) + "/" + encodeURIComponent(cfg.repo) + "/issues/" + encodeURIComponent(issueNumber);
-    if (commentText) {
-      await fetch(base + "/comments", {
-        method: "POST",
-        headers: Object.assign({ "Content-Type": "application/json" }, headers(cfg.token)),
-        body: JSON.stringify({ body: commentText })
-      }).catch(function () {});
-    }
-    const res = await fetch(base, {
-      method: "PATCH",
-      headers: Object.assign({ "Content-Type": "application/json" }, headers(cfg.token)),
-      body: JSON.stringify({ state: "closed" })
-    });
-    if (!res.ok) throw new Error("Could not close submission #" + issueNumber);
-    return true;
-  }
-
   return {
     DEFAULT_OWNER: DEFAULT_OWNER,
     DEFAULT_REPO: DEFAULT_REPO,
@@ -448,9 +362,6 @@ window.RKGithub = (function () {
     uploadPackageFile: uploadPackageFile,
     uploadScreenshotFile: uploadScreenshotFile,
     listUploadAssets: listUploadAssets,
-    fetchAllOwnerReleases: fetchAllOwnerReleases,
-    buildSubmissionIssueUrl: buildSubmissionIssueUrl,
-    fetchPendingSubmissions: fetchPendingSubmissions,
-    closeSubmissionIssue: closeSubmissionIssue
+    fetchAllOwnerReleases: fetchAllOwnerReleases
   };
 })();

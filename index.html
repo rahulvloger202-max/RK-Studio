@@ -10,7 +10,7 @@
   <link rel="icon" type="image/jpeg" href="./assets/rkstudio-logo.jpg" />
   <link rel="apple-touch-icon" href="./assets/rkstudio-logo.jpg" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./css/fdroid.css?v=19" />
+  <link rel="stylesheet" href="./css/fdroid.css?v=20" />
 </head>
 <body>
   <div id="toastRoot" class="toast-stack" aria-live="polite"></div>
@@ -24,11 +24,11 @@
             <img src="./assets/rkstudio-logo.jpg" alt="RKStudio" onerror="this.onerror=null;this.src='./assets/logo.svg';" />
           </div>
           <span class="fd-brand-name" id="brandNameSlot">RKStudio</span>
-          <span class="fd-owner-dot hidden" id="ownerModePill">Studio</span>
+          <span class="fd-owner-dot hidden" id="ownerModePill">Owner</span>
         </div>
 
         <div class="fd-top-acts">
-          <button type="button" class="fd-ico-btn" id="publicSubmitBtn" title="Submit Tool" aria-label="Submit Tool"></button>
+          <button type="button" class="fd-acc-btn" id="accountBtn" title="Developer Account" aria-label="Developer Account"></button>
           <button type="button" class="fd-ico-btn" id="searchToggleBtn" title="Search" aria-label="Search"></button>
         </div>
       </div>
@@ -158,50 +158,54 @@
     </button>
   </nav>
 
-  <!-- OWNER STUDIO FAB -->
+  <!-- OWNER STUDIO FAB (Hidden In Normal Public View) -->
   <div id="fabWrap" class="fab-wrap owner-only hidden">
     <div id="fabMenu" class="fab-menu">
       <button type="button" class="fab-item" id="fabPublishBtn">
         <span data-ico="upload"></span>
-        <span>Publish Tool</span>
+        <span>Publish Official</span>
       </button>
-      <button type="button" class="fab-item" id="fabInboxBtn">
-        <span data-ico="inbox"></span>
-        <span>Submissions</span>
-        <em class="pill-badge orange hidden" id="fabInboxBadge">0</em>
+      <button type="button" class="fab-item" id="fabModBtn">
+        <span data-ico="shield"></span>
+        <span>Pending &amp; Queue</span>
+        <em class="pill-badge orange hidden" id="fabModBadge">0</em>
       </button>
       <button type="button" class="fab-item" id="fabManageBtn">
         <span data-ico="apps"></span>
-        <span>Manage Published</span>
-      </button>
-      <button type="button" class="fab-item" id="fabBrandBtn">
-        <span data-ico="image"></span>
-        <span>Site Branding</span>
+        <span>Manage All Apps</span>
       </button>
       <button type="button" class="fab-item" id="fabSyncGhBtn">
         <span data-ico="package"></span>
-        <span>Import from GitHub</span>
+        <span>Import GitHub</span>
       </button>
-      <button type="button" class="fab-item" id="fabGuideBtn">
+      <button type="button" class="fab-item" id="fabApiBtn">
         <span data-ico="terminal"></span>
-        <span>Termux Upload</span>
+        <span>API &amp; Termux</span>
       </button>
       <button type="button" class="fab-item" id="fabLockBtn">
         <span data-ico="lock"></span>
-        <span>Lock Studio</span>
+        <span>Lock Owner Mode</span>
       </button>
     </div>
-    <button type="button" class="circular-fab" id="fabMainBtn" aria-label="Studio"></button>
+    <button type="button" class="circular-fab" id="fabMainBtn" aria-label="Owner Studio"></button>
   </div>
 
-  <script src="./js/icons.js?v=19"></script>
-  <script src="./js/ui.js?v=19"></script>
-  <script src="./js/media-tools.js?v=19"></script>
-  <script src="./js/downloader.js?v=19"></script>
-  <script src="./js/github-engine.js?v=19"></script>
-  <script src="./js/gh-explore.js?v=19"></script>
-  <script src="./js/maven.js?v=19"></script>
-  <script src="./js/store.js?v=19"></script>
+  <!-- Firebase Compat SDKs (Non-blocking load) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+  <script src="./js/firebase-config.js?v=20"></script>
+  <script src="./js/icons.js?v=20"></script>
+  <script src="./js/ui.js?v=20"></script>
+  <script src="./js/media-tools.js?v=20"></script>
+  <script src="./js/downloader.js?v=20"></script>
+  <script src="./js/cloud-engine.js?v=20"></script>
+  <script src="./js/github-engine.js?v=20"></script>
+  <script src="./js/gh-explore.js?v=20"></script>
+  <script src="./js/maven.js?v=20"></script>
+  <script src="./js/studio-panel.js?v=20"></script>
+  <script src="./js/store.js?v=20"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", function () {
