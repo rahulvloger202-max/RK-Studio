@@ -1,17 +1,17 @@
-const CACHE_NAME = "rk-hub-v16";
+const CACHE_NAME = "rk-hub-v17";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
   "./manifest.json",
   "./assets/logo.svg",
-  "./css/fdroid.css",
-  "./js/icons.js",
-  "./js/ui.js",
-  "./js/media-tools.js",
-  "./js/downloader.js",
-  "./js/github-engine.js",
-  "./js/maven.js",
-  "./js/store.js"
+  "./css/fdroid.css?v=17",
+  "./js/icons.js?v=17",
+  "./js/ui.js?v=17",
+  "./js/media-tools.js?v=17",
+  "./js/downloader.js?v=17",
+  "./js/github-engine.js?v=17",
+  "./js/maven.js?v=17",
+  "./js/store.js?v=17"
 ];
 
 self.addEventListener("install", (ev) => {
@@ -32,29 +32,13 @@ self.addEventListener("fetch", (ev) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  if (url.pathname.endsWith(".json")) {
-    ev.respondWith(
-      fetch(req).then((res) => {
-        if (res && res.status === 200) {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
-        }
-        return res;
-      }).catch(() => caches.match(req))
-    );
-    return;
-  }
-
   ev.respondWith(
-    caches.match(req).then((cached) => {
-      const netFetch = fetch(req).then((res) => {
-        if (res && res.status === 200) {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
-        }
-        return res;
-      }).catch(() => cached);
-      return cached || netFetch;
-    })
+    fetch(req, { cache: "no-cache" }).then((res) => {
+      if (res && res.status === 200) {
+        const copy = res.clone();
+        caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
+      }
+      return res;
+    }).catch(() => caches.match(req))
   );
 });

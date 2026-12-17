@@ -1,16 +1,16 @@
 window.RKDownloader = (function () {
   "use strict";
 
-  const HIST_KEY = "rk_fdroid_dl_hist_v1";
-  const MAX_STREAM_BYTES = 35 * 1024 * 1024;
+  const HIST_KEY = "rk_dl_hist_v3";
   const active = new Map();
   let history = loadHistory();
+  let unreadCount = 0;
 
   function loadHistory() {
     try {
       const raw = localStorage.getItem(HIST_KEY);
-      const arr = raw ? JSON.parse(raw) : [];
-      return Array.isArray(arr) ? arr : [];
+      const list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list : [];
     } catch (e) {
       return [];
     }
@@ -20,258 +20,334 @@ window.RKDownloader = (function () {
     try { localStorage.setItem(HIST_KEY, JSON.stringify(history.slice(0, 40))); } catch (e) {}
   }
 
-  function addToHistory(item, status, note) {
-    history = history.filter(function (x) { return x.url !== item.url; });
-    history.unshift({
-      id: item.id,
-      name: item.name,
-      version: item.version || "",
-      fileName: item.fileName,
-      url: item.url,
-      type: item.type || "FILE",
-      sizeText: item.sizeText || "",
-      sha256: item.sha256 || "",
-      status: status,
-      note: note || "",
-      date: new Date().toISOString()
-    });
-    saveHistory();
+  function guessFilename(item) {
+    const cleanUrl = String(item.url || "").split("?")[0];
+    const last = cleanUrl.split("/").pop() || "";
+    if (last && last.indexOf(".") > 0) return decodeURIComponent(last);
+    const base = String(item.name || "file").replace(/[^a-zA-Z0-9._-]+/g, "_");
+    const ext = String(item.type || "bin").toLowerCase().replace(/[^a-z0-9]/g, "");
+    return base + (ext ? "." + ext : "");
   }
 
-  function inferFileName(url, fallbackName, extHint) {
-    try {
-      const clean = String(url || "").split("?")[0].split("#")[0];
-      const seg = clean.split("/").pop();
-      if (seg && seg.indexOf(".") !== -1) return decodeURIComponent(seg);
-    } catch (e) {}
-    const safe = String(fallbackName || "rk-download").replace(/[^a-zA-Z0-9._-]+/g, "_");
-    const ext = String(extHint || "bin").toLowerCase().replace(/^\./, "");
-    return safe + "." + ext;
-  }
-
-  function triggerBlobSave(blob, fileName) {
-    const objUrl = URL.createObjectURL(blob);
+  function triggerBlobSave(blob, filename) {
+    const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = objUrl;
-    a.download = fileName;
+    a.href = url;
+    a.download = filename;
     a.style.display = "none";
     document.body.appendChild(a);
     a.click();
     setTimeout(function () {
       a.remove();
-      URL.revokeObjectURL(objUrl);
+      URL.revokeObjectURL(url);
     }, 3000);
   }
 
-  function triggerHiddenNative(url) {
-    const iframe = document.createElement("iframe");
-    iframe.style.display = "none";
-    iframe.setAttribute("aria-hidden", "true");
-    iframe.src = url;
-    document.body.appendChild(iframe);
-    setTimeout(function () { iframe.remove(); }, 45000);
+  function triggerSilentNativeDownload(url, filename) {
+    try {
+      const iframe = document.createElement("iframe");
+      iframe.style.display = "none";
+      iframe.setAttribute("aria-hidden", "true");
+      iframe.src = url;
+      document.body.appendChild(iframe);
+      setTimeout(function () { iframe.remove(); }, 60000);
+    } catch (e) {
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.style.display = "none";
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { a.remove(); }, 1000);
+    }
   }
 
-  function updateBadges() {
-    const count = active.size;
+  function canStreamDirectly(url) {
+    try {
+      const u = new URL(url, location.href);
+      if (u.origin === location.origin) return true;
+      if (u.hostname === "raw.githubusercontent.com") return true;
+      return false;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function isDownloadsTabOpen() {
+    const panel = document.getElementById("panel-downloads");
+    return Boolean(panel && panel.classList.contains("active"));
+  }
+
+  function updateBadge() {
+    const total = active.size + unreadCount;
     const dot = document.getElementById("headerDlDot");
-    const tabBadge = document.getElementById("tabCountDl");
     if (dot) {
-      dot.textContent = String(count);
-      dot.classList.toggle("hidden", count === 0);
+      dot.textContent = total > 99 ? "99+" : String(total);
+      dot.classList.toggle("hidden", total <= 0);
     }
-    if (tabBadge) {
-      tabBadge.textContent = String(count || history.length);
-      tabBadge.classList.toggle("hidden", count === 0 && history.length === 0);
+  }
+
+  function formatSec(ms) {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return (m > 0 ? m + "m " : "") + (r < 10 && m > 0 ? "0" : "") + r + "s";
+  }
+
+  function pushHistory(job, status, note) {
+    history.unshift({
+      id: job.id,
+      name: job.name,
+      version: job.version,
+      type: job.type,
+      url: job.url,
+      filename: job.filename,
+      sizeText: job.sizeText,
+      status: status,
+      note: note,
+      time: new Date().toISOString()
+    });
+    saveHistory();
+    if (!isDownloadsTabOpen()) unreadCount += 1;
+  }
+
+  function finishJob(id, status, note) {
+    const job = active.get(id);
+    if (!job) return;
+    if (job.timer) clearInterval(job.timer);
+    active.delete(id);
+    pushHistory(job, status, note);
+    render();
+    updateBadge();
+  }
+
+  function cancelJob(id) {
+    const job = active.get(id);
+    if (!job) return;
+    if (job.timer) clearInterval(job.timer);
+    if (job.controller) {
+      try { job.controller.abort(); } catch (e) {}
     }
+    active.delete(id);
+    pushHistory(job, "Cancelled", "Stopped by user");
+    render();
+    updateBadge();
+    RKUI.toast("Download cancelled", "warn");
   }
 
   function render() {
-    updateBadges();
     const activeWrap = document.getElementById("dlActiveWrap");
     const histWrap = document.getElementById("dlHistoryWrap");
     if (!activeWrap || !histWrap) return;
 
-    const actArr = Array.from(active.values());
-    if (actArr.length) {
-      activeWrap.innerHTML = actArr.map(function (d) {
-        const pct = d.total > 0 ? Math.min(100, Math.round((d.loaded / d.total) * 100)) : 0;
-        const barCls = d.total > 0 ? "dl-prog-fill" : "dl-prog-fill indet";
-        const barStyle = d.total > 0 ? (' style="width:' + pct + '%"') : "";
-        const metaLeft = d.total > 0
-          ? (RKUI.formatBytes(d.loaded) + " / " + RKUI.formatBytes(d.total) + " (" + pct + "%)")
-          : (d.loaded > 0 ? (RKUI.formatBytes(d.loaded) + " downloaded...") : d.statusText);
+    const actList = Array.from(active.values());
+    if (!actList.length) {
+      activeWrap.innerHTML = "";
+    } else {
+      activeWrap.innerHTML = actList.map(function (j) {
+        const pctText = j.indet ? (formatSec(Date.now() - j.startedAt)) : (j.pct + "%");
+        const fillStyle = j.indet ? "" : (' style="width:' + j.pct + '%"');
         return (
           '<article class="dl-card active">' +
             '<div class="dl-head">' +
-              '<div><strong>' + RKUI.escapeHtml(d.name) + '</strong> <span class="pill-badge cobalt">' + RKUI.escapeHtml(d.version || d.type) + "</span></div>" +
-              '<button type="button" class="btn btn-danger btn-sm" data-dl-cancel="' + RKUI.escapeHtml(d.id) + '">Cancel</button>' +
+              '<div style="min-width:0;flex:1;">' +
+                '<div class="badge-row" style="margin-top:0;margin-bottom:4px;">' +
+                  '<span class="pill-badge cobalt">' + RKUI.escapeHtml(j.indet ? "ACTIVE" : "DOWNLOADING") + "</span>" +
+                  '<span class="pill-badge ok">' + RKUI.escapeHtml(j.type) + "</span>" +
+                "</div>" +
+                '<div class="dl-title">' + RKUI.escapeHtml(j.name + (j.version ? (" " + j.version) : "")) + "</div>" +
+              "</div>" +
+              '<div class="fd-row-act">' +
+                (j.indet ? '<button type="button" class="btn btn-secondary btn-sm" data-dl-done="' + RKUI.escapeHtml(j.id) + '">Done</button>' : "") +
+                '<button type="button" class="btn btn-danger btn-sm" data-dl-cancel="' + RKUI.escapeHtml(j.id) + '">Cancel</button>' +
+              "</div>" +
             "</div>" +
-            '<div class="dl-prog-track"><div class="' + barCls + '"' + barStyle + "></div></div>" +
-            '<div class="dl-meta"><span>' + RKUI.escapeHtml(metaLeft) + "</span><span>" + RKUI.escapeHtml(d.fileName) + "</span></div>" +
+            '<div class="dl-prog-track"><div class="dl-prog-fill' + (j.indet ? " indet" : "") + '"' + fillStyle + "></div></div>" +
+            '<div class="dl-meta"><span>' + RKUI.escapeHtml(j.statusText) + "</span><span>" + RKUI.escapeHtml(pctText) + "</span></div>" +
           "</article>"
         );
       }).join("");
 
       activeWrap.querySelectorAll("[data-dl-cancel]").forEach(function (b) {
-        b.addEventListener("click", function () { cancel(b.getAttribute("data-dl-cancel")); });
+        b.addEventListener("click", function () { cancelJob(b.getAttribute("data-dl-cancel")); });
       });
-    } else {
-      activeWrap.innerHTML = "";
+      activeWrap.querySelectorAll("[data-dl-done]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          finishJob(b.getAttribute("data-dl-done"), "Saved", "Completed in browser downloader");
+          RKUI.toast("Marked complete", "ok");
+        });
+      });
     }
 
-    if (!history.length && !actArr.length) {
-      histWrap.innerHTML = '<div class="empty-box">No downloads yet. Tap Download on any App, Tool, or Maven package to track it here.</div>';
+    if (!history.length && !actList.length) {
+      histWrap.innerHTML = '<div class="empty-box">No downloads yet.</div>';
       return;
     }
 
     histWrap.innerHTML = history.map(function (h, idx) {
-      const okBadge = h.status === "completed" ? "ok" : (h.status === "native" ? "cobalt" : "orange");
-      const label = h.status === "completed" ? "Saved" : (h.status === "native" ? "Background" : "Cancelled");
+      const badgeCls = h.status === "Cancelled" ? "orange" : "ok";
       return (
         '<article class="dl-card">' +
           '<div class="dl-head">' +
             '<div style="min-width:0;flex:1;">' +
               '<div class="badge-row" style="margin-top:0;margin-bottom:4px;">' +
-                '<span class="pill-badge ' + okBadge + '">' + label + "</span>" +
+                '<span class="pill-badge ' + badgeCls + '">' + RKUI.escapeHtml(h.status) + "</span>" +
                 '<span class="pill-badge">' + RKUI.escapeHtml(h.type || "FILE") + "</span>" +
-                (h.sizeText ? '<span class="pill-badge orange">' + RKUI.escapeHtml(h.sizeText) + "</span>" : "") +
               "</div>" +
-              '<strong>' + RKUI.escapeHtml(h.name) + (h.version ? (" " + RKUI.escapeHtml(h.version)) : "") + "</strong>" +
-              '<div class="card-sub">' + RKUI.escapeHtml(h.note || h.fileName) + " • " + RKUI.escapeHtml(RKUI.formatDate(h.date)) + "</div>" +
+              '<div class="dl-title">' + RKUI.escapeHtml(h.name + (h.version ? (" " + h.version) : "")) + "</div>" +
+              '<div class="card-sub">' + RKUI.escapeHtml(h.note + " • " + RKUI.formatDate(h.time)) + "</div>" +
             "</div>" +
-            '<div class="card-actions">' +
-              '<button type="button" class="btn btn-primary btn-sm" data-dl-again="' + idx + '">' + RKIcons.get("download") + "<span>Again</span></button>" +
-              '<button type="button" class="btn btn-secondary btn-sm" data-dl-curl="' + idx + '">' + RKIcons.get("terminal") + "</button>" +
+            '<div class="fd-row-act">' +
+              '<button type="button" class="btn btn-primary btn-sm" data-hist-re="' + idx + '">' + RKIcons.get("download") + "<span>Again</span></button>" +
+              '<button type="button" class="fd-mini-ico" data-hist-curl="' + idx + '" title="Copy cURL">' + RKIcons.get("terminal") + "</button>" +
             "</div>" +
           "</div>" +
         "</article>"
       );
     }).join("");
 
-    histWrap.querySelectorAll("[data-dl-again]").forEach(function (b) {
+    histWrap.querySelectorAll("[data-hist-re]").forEach(function (b) {
       b.addEventListener("click", function () {
-        const h = history[Number(b.getAttribute("data-dl-again"))];
-        if (h) start({ name: h.name, version: h.version, url: h.url, fileName: h.fileName, type: h.type, sizeText: h.sizeText, sha256: h.sha256 });
+        const h = history[Number(b.getAttribute("data-hist-re"))];
+        if (h) start({ name: h.name, version: h.version, url: h.url, type: h.type, sizeText: h.sizeText });
       });
     });
-
-    histWrap.querySelectorAll("[data-dl-curl]").forEach(function (b) {
+    histWrap.querySelectorAll("[data-hist-curl]").forEach(function (b) {
       b.addEventListener("click", function () {
-        const h = history[Number(b.getAttribute("data-dl-curl"))];
-        if (h) RKUI.copyText('curl -fSL -o "' + h.fileName + '" "' + h.url + '"', "Termux cURL copied");
+        const h = history[Number(b.getAttribute("data-hist-curl"))];
+        if (h) RKUI.copyText('curl -fSL -o "' + h.filename + '" "' + h.url + '"', "cURL copied");
       });
     });
   }
 
-  function cancel(id) {
-    const job = active.get(id);
-    if (!job) return;
-    if (job.controller) job.controller.abort();
-    active.delete(id);
-    addToHistory(job, "cancelled", "Cancelled by user");
+  function startNativeTracked(job) {
+    job.indet = true;
+    job.statusText = "Downloading in browser (" + (job.sizeText || job.filename) + ")";
+    triggerSilentNativeDownload(job.url, job.filename);
     render();
-    RKUI.toast("Download cancelled", "warn");
+    updateBadge();
+
+    job.timer = setInterval(function () {
+      if (!active.has(job.id)) return;
+      const elapsed = Date.now() - job.startedAt;
+      if (elapsed >= 25000) {
+        finishJob(job.id, "Saved", "Transferred via browser (" + (job.sizeText || job.filename) + ")");
+        return;
+      }
+      render();
+    }, 1000);
   }
 
-  async function start(opts) {
-    const cleanUrl = RKUI.safeUrl(opts && opts.url);
-    if (!cleanUrl) {
-      RKUI.toast("Valid download URL nahi mila", "danger");
-      return;
-    }
-
-    const id = "dl_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
-    const fileName = opts.fileName || inferFileName(cleanUrl, opts.name, opts.type);
-    const controller = new AbortController();
-    const job = {
-      id: id,
-      name: opts.name || fileName,
-      version: opts.version || "",
-      url: cleanUrl,
-      fileName: fileName,
-      type: opts.type || "FILE",
-      sizeText: opts.sizeText || "",
-      sha256: opts.sha256 || "",
-      loaded: 0,
-      total: 0,
-      statusText: "Connecting in background...",
-      controller: controller
-    };
-
-    active.set(id, job);
+  async function startStreamed(job) {
+    job.controller = new AbortController();
+    job.indet = false;
+    job.pct = 0;
+    job.statusText = "Connecting...";
     render();
-    RKUI.toast("Downloading " + job.name + " in background...", "ok");
+    updateBadge();
 
     try {
-      const res = await fetch(cleanUrl, { mode: "cors", signal: controller.signal });
+      const res = await fetch(job.url, { signal: job.controller.signal, mode: "cors" });
       if (!res.ok) throw new Error("HTTP " + res.status);
-
-      const contentLen = Number(res.headers.get("content-length") || 0);
-      if (contentLen > MAX_STREAM_BYTES) {
-        controller.abort();
-        active.delete(id);
-        triggerHiddenNative(cleanUrl);
-        addToHistory(job, "native", "Large file handed to Android Download Manager (check notification bar)");
-        render();
-        RKUI.toast("Background download started — check notification bar", "ok");
+      const total = Number(res.headers.get("content-length") || 0);
+      if (!res.body || !res.body.getReader) {
+        const blob = await res.blob();
+        triggerBlobSave(blob, job.filename);
+        finishJob(job.id, "Saved", RKUI.formatBytes(blob.size) + " saved");
+        RKUI.toast("Downloaded " + job.name, "ok");
         return;
       }
 
-      job.total = contentLen;
-      if (res.body && res.body.getReader) {
-        const reader = res.body.getReader();
-        const chunks = [];
-        let lastPaint = 0;
-        while (true) {
-          const step = await reader.read();
-          if (step.done) break;
-          chunks.push(step.value);
-          job.loaded += step.value.byteLength;
-          const now = Date.now();
-          if (now - lastPaint > 120) {
-            lastPaint = now;
-            render();
+      const reader = res.body.getReader();
+      const chunks = [];
+      let loaded = 0;
+      let lastPaint = 0;
+
+      while (true) {
+        const step = await reader.read();
+        if (step.done) break;
+        chunks.push(step.value);
+        loaded += step.value.byteLength;
+        const now = Date.now();
+        if (now - lastPaint > 160) {
+          lastPaint = now;
+          const secs = Math.max(0.2, (now - job.startedAt) / 1000);
+          const speed = RKUI.formatBytes(loaded / secs) + "/s";
+          if (total > 0) {
+            job.indet = false;
+            job.pct = Math.min(99, Math.round((loaded / total) * 100));
+            job.statusText = RKUI.formatBytes(loaded) + " / " + RKUI.formatBytes(total) + " • " + speed;
+          } else {
+            job.indet = true;
+            job.statusText = RKUI.formatBytes(loaded) + " • " + speed;
           }
+          render();
         }
-        const blob = new Blob(chunks);
-        job.sizeText = job.sizeText || RKUI.formatBytes(blob.size);
-        active.delete(id);
-        triggerBlobSave(blob, fileName);
-        addToHistory(job, "completed", "Saved (" + RKUI.formatBytes(blob.size) + ")");
-        render();
-        RKUI.toast(job.name + " saved!", "ok");
-      } else {
-        const blob = await res.blob();
-        job.sizeText = job.sizeText || RKUI.formatBytes(blob.size);
-        active.delete(id);
-        triggerBlobSave(blob, fileName);
-        addToHistory(job, "completed", "Saved (" + RKUI.formatBytes(blob.size) + ")");
-        render();
-        RKUI.toast(job.name + " saved!", "ok");
       }
+
+      const blob = new Blob(chunks);
+      job.pct = 100;
+      triggerBlobSave(blob, job.filename);
+      finishJob(job.id, "Saved", RKUI.formatBytes(blob.size) + " saved");
+      RKUI.toast("Saved " + job.name, "ok");
     } catch (err) {
       if (err && err.name === "AbortError") return;
-      active.delete(id);
-      triggerHiddenNative(cleanUrl);
-      addToHistory(job, "native", "Started silently via phone downloader (no white tab)");
-      render();
-      RKUI.toast("Background download started — notification bar dekhein", "ok");
+      startNativeTracked(job);
     }
   }
 
-  function clearHistory() {
-    history = [];
-    saveHistory();
+  function start(item) {
+    const url = String((item && item.url) || "").trim();
+    if (!url) { RKUI.toast("Missing download URL", "danger"); return; }
+    const job = {
+      id: "dl-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+      name: String(item.name || "Download"),
+      version: String(item.version || ""),
+      type: String(item.type || "FILE").toUpperCase(),
+      url: url,
+      filename: guessFilename(item),
+      sizeText: String(item.sizeText || ""),
+      startedAt: Date.now(),
+      pct: 0,
+      indet: true,
+      statusText: "Starting...",
+      controller: null,
+      timer: null
+    };
+
+    active.set(job.id, job);
+    updateBadge();
     render();
-    RKUI.toast("Download history cleared", "warn");
+    RKUI.toast("Downloading " + job.name + " — check Downloads", "ok");
+
+    if (canStreamDirectly(url)) {
+      startStreamed(job);
+    } else {
+      startNativeTracked(job);
+    }
+  }
+
+  function markSeen() {
+    unreadCount = 0;
+    updateBadge();
+    render();
   }
 
   function wire() {
     const clr = document.getElementById("dlClearHistBtn");
-    if (clr) clr.addEventListener("click", clearHistory);
+    if (clr) {
+      clr.addEventListener("click", function () {
+        history = [];
+        unreadCount = 0;
+        saveHistory();
+        updateBadge();
+        render();
+        RKUI.toast("History cleared", "warn");
+      });
+    }
+    updateBadge();
     render();
   }
 
-  return { wire: wire, start: start, cancel: cancel, render: render, clearHistory: clearHistory };
+  return { wire: wire, start: start, markSeen: markSeen, render: render };
 })();
