@@ -1,4 +1,4 @@
-const CACHE_NAME = "rk-hub-v15";
+const CACHE_NAME = "rk-hub-v16";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
@@ -7,6 +7,7 @@ const SHELL_ASSETS = [
   "./css/fdroid.css",
   "./js/icons.js",
   "./js/ui.js",
+  "./js/media-tools.js",
   "./js/downloader.js",
   "./js/github-engine.js",
   "./js/maven.js",

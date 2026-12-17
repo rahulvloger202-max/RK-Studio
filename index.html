@@ -20,7 +20,7 @@
     <div class="fd-wrap">
       <div class="fd-top">
         <div class="brand-group" id="brandHomeBtn" role="button" tabindex="0">
-          <div class="fd-logo" aria-hidden="true">
+          <div class="fd-logo" id="brandLogoSlot" aria-hidden="true">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
               <rect width="512" height="512" rx="110" fill="#0A1931"/>
               <g transform="translate(51.2, 0) scale(0.8)">
@@ -43,7 +43,7 @@
               </g>
             </svg>
           </div>
-          <span class="fd-brand-name">RK Studio</span>
+          <span class="fd-brand-name" id="brandNameSlot">RK Studio</span>
           <span class="fd-owner-dot hidden" id="ownerModePill">Studio</span>
         </div>
 
@@ -160,6 +160,14 @@
         <span data-ico="upload"></span>
         <span>Publish Tool</span>
       </button>
+      <button type="button" class="fab-item" id="fabManageBtn">
+        <span data-ico="apps"></span>
+        <span>Manage Published</span>
+      </button>
+      <button type="button" class="fab-item" id="fabBrandBtn">
+        <span data-ico="image"></span>
+        <span>Site Branding</span>
+      </button>
       <button type="button" class="fab-item" id="fabSyncGhBtn">
         <span data-ico="package"></span>
         <span>Import from GitHub</span>
@@ -178,6 +186,7 @@
 
   <script src="./js/icons.js"></script>
   <script src="./js/ui.js"></script>
+  <script src="./js/media-tools.js"></script>
   <script src="./js/downloader.js"></script>
   <script src="./js/github-engine.js"></script>
   <script src="./js/maven.js"></script>
