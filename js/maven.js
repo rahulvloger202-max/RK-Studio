@@ -161,7 +161,7 @@ window.RKMaven = (function () {
             '<div class="fd-row-meta">' + RKUI.escapeHtml(p.version) + " • ." + RKUI.escapeHtml(ext.toLowerCase()) + " • " + RKUI.escapeHtml(p.category || "Maven") + "</div>" +
           "</div>" +
           '<div class="fd-row-act">' +
-            '<button type="button" class="fd-get-btn" data-mvn-dl="' + RKUI.escapeHtml(p.id) + '">Get</button>' +
+            '<button type="button" class="fd-get-btn" data-mvn-dl="' + RKUI.escapeHtml(p.id) + '">' + RKIcons.get("download") + "<span>Get</span></button>" +
           "</div>" +
         "</article>"
       );
@@ -271,6 +271,14 @@ window.RKMaven = (function () {
         state.selExt = btn.getAttribute("data-val") || "jar";
       });
     });
+    const toggleBtn = document.getElementById("mvnCoordToggleBtn");
+    const resBox = document.getElementById("mvnResolverBox");
+    if (toggleBtn && resBox) {
+      toggleBtn.addEventListener("click", function () {
+        const hidden = resBox.classList.toggle("hidden");
+        if (!hidden && document.getElementById("mvnCoordInput")) document.getElementById("mvnCoordInput").focus();
+      });
+    }
     const searchBtn = document.getElementById("mvnSearchBtn");
     const coordIn = document.getElementById("mvnCoordInput");
     if (searchBtn) searchBtn.addEventListener("click", resolveInput);

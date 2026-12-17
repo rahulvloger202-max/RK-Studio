@@ -1,19 +1,16 @@
-const CACHE_NAME = "rk-hub-v14";
+const CACHE_NAME = "rk-hub-v15";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
   "./manifest.json",
   "./assets/logo.svg",
-  "./css/store.css",
   "./css/fdroid.css",
   "./js/icons.js",
   "./js/ui.js",
   "./js/downloader.js",
   "./js/github-engine.js",
   "./js/maven.js",
-  "./js/store.js",
-  "./data/catalog.json",
-  "./data/maven-catalog.json"
+  "./js/store.js"
 ];
 
 self.addEventListener("install", (ev) => {
@@ -33,6 +30,19 @@ self.addEventListener("fetch", (ev) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+
+  if (url.pathname.endsWith(".json")) {
+    ev.respondWith(
+      fetch(req).then((res) => {
+        if (res && res.status === 200) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
+        }
+        return res;
+      }).catch(() => caches.match(req))
+    );
+    return;
+  }
 
   ev.respondWith(
     caches.match(req).then((cached) => {

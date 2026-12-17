@@ -1,15 +1,15 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>RK Studio</title>
-  <meta name="description" content="RK Studio APKs, Android developer tools, and Maven packages." />
-  <meta name="theme-color" content="#0B0F17" />
+  <meta name="description" content="RK Studio APKs, developer tools, and Maven packages." />
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)" />
   <link rel="icon" type="image/svg+xml" href="./assets/logo.svg" />
   <link rel="apple-touch-icon" href="./assets/logo.svg" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./css/store.css" />
   <link rel="stylesheet" href="./css/fdroid.css" />
 </head>
 <body>
@@ -47,13 +47,13 @@
           <span class="fd-owner-dot hidden" id="ownerModePill">Studio</span>
         </div>
 
-        <button type="button" class="fd-ico-btn" id="themeToggleBtn" aria-label="Theme"></button>
+        <button type="button" class="fd-ico-btn" id="searchToggleBtn" aria-label="Search"></button>
       </div>
 
-      <div class="fd-search">
+      <div class="fd-search hidden" id="searchDrawer">
         <span class="fd-search-ico" id="searchIconSlot"></span>
-        <input type="search" id="globalSearch" placeholder="Search apps, tools, Maven" autocomplete="off" />
-        <button type="button" class="fd-clear hidden" id="clearSearchBtn" aria-label="Clear"></button>
+        <input type="search" id="globalSearch" placeholder="Search apps, tools, or group:artifact:version" autocomplete="off" />
+        <button type="button" class="fd-clear" id="closeSearchBtn" aria-label="Close"></button>
       </div>
     </div>
   </header>
@@ -76,7 +76,19 @@
 
     <!-- MAVEN -->
     <section id="panel-maven" class="tab-panel">
-      <div class="fd-resolver">
+      <div class="fd-mvn-bar">
+        <div class="fd-chips" id="mvnCatStrip">
+          <button type="button" class="fd-chip active" data-mcat="All">All</button>
+          <button type="button" class="fd-chip" data-mcat="Compilers">Compilers</button>
+          <button type="button" class="fd-chip" data-mcat="AndroidX">AndroidX</button>
+          <button type="button" class="fd-chip" data-mcat="Networking">Networking</button>
+          <button type="button" class="fd-chip" data-mcat="Kotlin">Kotlin</button>
+          <button type="button" class="fd-chip" data-mcat="Utils">Utils</button>
+        </div>
+        <button type="button" class="fd-ghost-btn" id="mvnCoordToggleBtn">Custom URL</button>
+      </div>
+
+      <div class="fd-resolver hidden" id="mvnResolverBox">
         <div class="fd-res-row">
           <input type="text" id="mvnCoordInput" class="mono-in" placeholder="group:artifact[:version] or name" />
           <button type="button" class="fd-pill-btn" id="mvnSearchBtn">Find</button>
@@ -96,18 +108,10 @@
         <div id="mvnResolverResult" class="resolver-out hidden"></div>
       </div>
 
-      <div class="fd-chips" id="mvnCatStrip">
-        <button type="button" class="fd-chip active" data-mcat="All">All</button>
-        <button type="button" class="fd-chip" data-mcat="Compilers">Compilers</button>
-        <button type="button" class="fd-chip" data-mcat="AndroidX">AndroidX</button>
-        <button type="button" class="fd-chip" data-mcat="Networking">Networking</button>
-        <button type="button" class="fd-chip" data-mcat="Kotlin">Kotlin</button>
-        <button type="button" class="fd-chip" data-mcat="Utils">Utils</button>
-      </div>
       <div id="mavenGrid" class="fd-list"></div>
     </section>
 
-    <!-- UPDATES -->
+    <!-- LATEST -->
     <section id="panel-updates" class="tab-panel">
       <div class="fd-sec-head">
         <h2>Latest</h2>
@@ -122,43 +126,43 @@
         <h2>Downloads</h2>
         <button type="button" class="fd-ghost-btn" id="dlClearHistBtn">Clear</button>
       </div>
-      <div id="dlActiveWrap" class="fd-list" style="margin-bottom:10px;"></div>
+      <div id="dlActiveWrap" class="fd-list"></div>
       <div id="dlHistoryWrap" class="fd-list"></div>
     </section>
   </main>
 
   <nav class="fd-bottom-nav" aria-label="Navigation">
-    <button type="button" class="fd-nav-btn nav-tab active" data-tab="store">
-      <span class="fd-nav-ico" data-ico="download"></span>
+    <button type="button" class="fd-nav-btn active" data-tab="store">
+      <span class="fd-nav-pill"><span class="fd-nav-ico" data-ico="apps"></span></span>
       <span>Apps</span>
     </button>
-    <button type="button" class="fd-nav-btn nav-tab" data-tab="maven">
-      <span class="fd-nav-ico" data-ico="layers"></span>
+    <button type="button" class="fd-nav-btn" data-tab="maven">
+      <span class="fd-nav-pill"><span class="fd-nav-ico" data-ico="layers"></span></span>
       <span>Maven</span>
     </button>
-    <button type="button" class="fd-nav-btn nav-tab" data-tab="updates">
-      <span class="fd-nav-ico" data-ico="sync"></span>
+    <button type="button" class="fd-nav-btn" data-tab="updates">
+      <span class="fd-nav-pill"><span class="fd-nav-ico" data-ico="sync"></span></span>
       <span>Latest</span>
     </button>
-    <button type="button" class="fd-nav-btn nav-tab" data-tab="downloads">
-      <span class="fd-nav-ico-wrap">
-        <span class="fd-nav-ico" data-ico="shield"></span>
+    <button type="button" class="fd-nav-btn" data-tab="downloads">
+      <span class="fd-nav-pill">
+        <span class="fd-nav-ico" data-ico="download"></span>
         <em class="fd-nav-dot hidden" id="headerDlDot">0</em>
       </span>
       <span>Downloads</span>
     </button>
   </nav>
 
-  <!-- OWNER STUDIO FAB (HIDDEN FOR VISITORS) -->
+  <!-- OWNER STUDIO FAB -->
   <div id="fabWrap" class="fab-wrap owner-only hidden">
     <div id="fabMenu" class="fab-menu">
       <button type="button" class="fab-item" id="fabPublishBtn">
         <span data-ico="upload"></span>
-        <span>Publish APK / Tool</span>
+        <span>Publish Tool</span>
       </button>
       <button type="button" class="fab-item" id="fabSyncGhBtn">
-        <span data-ico="sync"></span>
-        <span>Sync GitHub APKs</span>
+        <span data-ico="package"></span>
+        <span>Import from GitHub</span>
       </button>
       <button type="button" class="fab-item" id="fabGuideBtn">
         <span data-ico="terminal"></span>
@@ -169,7 +173,7 @@
         <span>Lock Studio</span>
       </button>
     </div>
-    <button type="button" class="circular-fab" id="fabMainBtn" aria-label="Owner Studio"></button>
+    <button type="button" class="circular-fab" id="fabMainBtn" aria-label="Studio"></button>
   </div>
 
   <script src="./js/icons.js"></script>
