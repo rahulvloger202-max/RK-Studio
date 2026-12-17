@@ -594,14 +594,16 @@
       "</div>" +
       '<div class="card-actions">' +
         '<input type="file" id="pubFileIn" class="hidden" />' +
-        '<button type="button" class="btn btn-ok btn-grow" id="pubPickFileBtn">' + RKIcons.get("upload") + "<span>Upload APK / ZIP (&lt;=20 MB)</span></button>" +
+        '<button type="button" class="btn btn-ok btn-grow" id="pubPickFileBtn">' + RKIcons.get("upload") + "<span>Upload APK / Tool (&lt;=50 MB)</span></button>" +
         '<button type="button" class="btn btn-secondary" id="pubBucketBtn"><span>rk-uploads</span></button>' +
       "</div>" +
       '<div id="pubProgWrap" class="up-prog-box hidden">' +
-        '<div class="up-prog-meta"><span id="pubProgLabel">Uploading...</span><span id="pubProgPct">0%</span></div>' +
+        '<div class="up-prog-meta"><span id="pubProgLabel">Starting...</span><span id="pubProgPct">0%</span></div>' +
         '<div class="up-prog-bar"><div class="up-prog-fill" id="pubProgFill"></div></div>' +
+        '<div class="card-actions" id="pubProgAct"><button type="button" class="btn btn-danger btn-sm" id="pubCancelUpBtn">Cancel Upload</button></div>' +
       "</div>" +
       '<div id="pubFileNote" class="code-box hidden"></div>' +
+      '<button type="button" class="btn btn-secondary btn-sm hidden" id="pubCopyCmdBtn">' + RKIcons.get("copy") + "<span>Copy Termux Command</span></button>" +
       '<div id="pubBucketList" class="updates-list hidden"></div>' +
       '<div class="form-grid-2">' +
         '<div class="field"><label>Name *</label><input type="text" id="pubName" value="' + RKUI.escapeHtml(a.name || "") + '" placeholder="App or Tool Name" /></div>' +
@@ -789,7 +791,34 @@
       } catch (err) { bucketList.innerHTML = '<div class="card-sub">' + RKUI.escapeHtml(err.message) + "</div>"; }
     });
 
-    root.querySelector("#pubPickFileBtn").addEventListener("click", function () { root.querySelector("#pubFileIn").click(); });
+    let activeAbort = null;
+    let lastTermuxCmd = "";
+    const progAct = root.querySelector("#pubProgAct");
+    const cancelUpBtn = root.querySelector("#pubCancelUpBtn");
+    const copyCmdBtn = root.querySelector("#pubCopyCmdBtn");
+
+    cancelUpBtn.addEventListener("click", function () {
+      if (activeAbort && typeof activeAbort.cancel === "function") {
+        activeAbort.cancel();
+      } else if (activeAbort) {
+        activeAbort.aborted = true;
+      }
+    });
+    copyCmdBtn.addEventListener("click", function () {
+      if (lastTermuxCmd) RKUI.copyText(lastTermuxCmd, "Termux command copied");
+    });
+    fp.el.querySelector("#fpTopClose").addEventListener("click", function () {
+      if (activeAbort && activeAbort.cancel) activeAbort.cancel();
+    });
+    const fpCan = fp.el.querySelector("#fpCancelBtn");
+    if (fpCan) fpCan.addEventListener("click", function () {
+      if (activeAbort && activeAbort.cancel) activeAbort.cancel();
+    });
+
+    root.querySelector("#pubPickFileBtn").addEventListener("click", function () {
+      if (fileUploading) { RKUI.toast("Upload already running", "warn"); return; }
+      root.querySelector("#pubFileIn").click();
+    });
     root.querySelector("#pubFileIn").addEventListener("change", async function (ev) {
       const f = ev.target.files && ev.target.files[0];
       ev.target.value = "";
@@ -803,36 +832,56 @@
       setPick("pubTypePick", selType);
 
       fileUploading = true;
+      activeAbort = { aborted: false, cancel: null };
       syncPublishReady();
       progWrap.classList.remove("hidden");
+      progAct.classList.remove("hidden");
       note.classList.add("hidden");
-      progLabel.textContent = "Computing SHA-256...";
-      progPct.textContent = "5%";
-      progFill.style.width = "5%";
+      copyCmdBtn.classList.add("hidden");
+      progLabel.textContent = "Starting upload (" + RKUI.formatBytes(f.size) + ")...";
+      progPct.textContent = "2%";
+      progFill.style.width = "2%";
+
+      await new Promise(function (r) { setTimeout(r, 40); });
 
       try {
-        sha256 = await RKUI.computeSha256(f);
+        if (f.size <= 50 * 1024 * 1024) {
+          progLabel.textContent = "Hashing SHA-256...";
+          progPct.textContent = "4%";
+          progFill.style.width = "4%";
+          sha256 = await RKUI.computeSha256(f);
+        }
         const res = await RKGithub.uploadPackageFile(f, root.querySelector("#pubVer").value || "v1.0", function (p) {
           progLabel.textContent = p.stage || "Uploading...";
           progPct.textContent = (p.pct || 0) + "%";
           progFill.style.width = (p.pct || 0) + "%";
-        });
+        }, activeAbort);
         if (res.useTermux) {
+          lastTermuxCmd = res.command;
           progWrap.classList.add("hidden");
           note.classList.remove("hidden");
-          note.textContent = "File > 20 MB (" + res.size + "). Run in Termux:\n" + res.command;
+          copyCmdBtn.classList.remove("hidden");
+          note.textContent = "File > 50 MB (" + res.size + "). Run in Termux:\n" + res.command;
           RKUI.copyText(res.command, "Termux command copied");
         } else {
           urlIn.value = res.downloadUrl;
+          progAct.classList.add("hidden");
           progLabel.textContent = "Uploaded (" + res.size + ") — tap Publish";
           progPct.textContent = "100%";
           progFill.style.width = "100%";
-          RKUI.toast("Upload complete — Publish highlighted!", "ok");
+          RKUI.toast("Upload complete — tap Publish!", "ok");
         }
       } catch (err) {
-        progLabel.textContent = err.message;
-        RKUI.toast(err.message, "danger");
+        if (err && err.name === "AbortError") {
+          progWrap.classList.add("hidden");
+          RKUI.toast("Upload cancelled", "warn");
+        } else {
+          progAct.classList.add("hidden");
+          progLabel.textContent = err.message || "Upload failed";
+          RKUI.toast(err.message || "Upload failed", "danger");
+        }
       } finally {
+        activeAbort = null;
         fileUploading = false;
         syncPublishReady();
       }

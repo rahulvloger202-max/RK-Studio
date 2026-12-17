@@ -4,7 +4,7 @@ window.RKGithub = (function () {
   const LS_KEY = "rk_hub_gh_v2";
   const DEFAULT_OWNER = "rahulvloger202-max";
   const DEFAULT_REPO = "RK-Studio";
-  const MAX_DIRECT_REPO_BYTES = 20 * 1024 * 1024;
+  const MAX_DIRECT_REPO_BYTES = 50 * 1024 * 1024;
 
   function loadConfig() {
     try {
@@ -68,19 +68,32 @@ window.RKGithub = (function () {
     });
   }
 
-  function putJsonWithProgress(url, token, bodyObj, onProgress) {
+  function putJsonWithProgress(url, token, bodyObj, onProgress, abortCtrl) {
     return new Promise(function (resolve, reject) {
+      if (abortCtrl && abortCtrl.aborted) {
+        const ab = new Error("Upload cancelled");
+        ab.name = "AbortError";
+        reject(ab);
+        return;
+      }
       const xhr = new XMLHttpRequest();
+      const startedAt = Date.now();
       xhr.open("PUT", url, true);
       xhr.setRequestHeader("Accept", "application/vnd.github+json");
       xhr.setRequestHeader("Authorization", "Bearer " + token);
       xhr.setRequestHeader("Content-Type", "application/json");
 
+      if (abortCtrl) {
+        abortCtrl.cancel = function () {
+          abortCtrl.aborted = true;
+          try { xhr.abort(); } catch (e) {}
+        };
+      }
       if (xhr.upload && typeof onProgress === "function") {
         xhr.upload.onprogress = function (ev) {
           if (ev.lengthComputable && ev.total > 0) {
             const pct = Math.min(99, Math.round((ev.loaded / ev.total) * 100));
-            onProgress(pct, ev.loaded, ev.total);
+            onProgress(pct, ev.loaded, ev.total, startedAt);
           }
         };
       }
@@ -89,8 +102,19 @@ window.RKGithub = (function () {
         try { data = JSON.parse(xhr.responseText || "{}"); } catch (e) {}
         resolve({ status: xhr.status, data: data });
       };
+      xhr.onabort = function () {
+        const ab = new Error("Upload cancelled");
+        ab.name = "AbortError";
+        reject(ab);
+      };
       xhr.onerror = function () { reject(new Error("Network error during upload.")); };
-      xhr.send(JSON.stringify(bodyObj));
+
+      const payload =
+        '{"message":' + JSON.stringify(bodyObj.message || "") +
+        ',"branch":' + JSON.stringify(bodyObj.branch || "main") +
+        (bodyObj.sha ? ',"sha":' + JSON.stringify(bodyObj.sha) : "") +
+        ',"content":"' + String(bodyObj.content || "") + '"}';
+      xhr.send(payload);
     });
   }
 
@@ -131,19 +155,24 @@ window.RKGithub = (function () {
     return cfg;
   }
 
-  async function upsertRepoFile(path, base64Content, commitMsg, onProgress) {
+  async function upsertRepoFile(path, base64Content, commitMsg, onProgress, abortCtrl) {
     const cfg = loadConfig();
     if (!cfg.connected) throw new Error("Unlock Studio first.");
     const putUrl = "https://api.github.com/repos/" + encodeURIComponent(cfg.owner) + "/" + encodeURIComponent(cfg.repo) + "/contents/" + path;
 
     for (let attempt = 0; attempt < 3; attempt++) {
+      if (abortCtrl && abortCtrl.aborted) {
+        const ab = new Error("Upload cancelled");
+        ab.name = "AbortError";
+        throw ab;
+      }
       const sha = await fetchFreshSha(cfg, path);
       const body = { message: commitMsg || ("Update " + path), content: base64Content, branch: cfg.branch };
       if (sha) body.sha = sha;
 
-      const res = await putJsonWithProgress(putUrl, cfg.token, body, onProgress);
+      const res = await putJsonWithProgress(putUrl, cfg.token, body, onProgress, abortCtrl);
       if (res.status >= 200 && res.status < 300) {
-        if (typeof onProgress === "function") onProgress(100, 1, 1);
+        if (typeof onProgress === "function") onProgress(100, 1, 1, Date.now());
         const out = res.data || {};
         return {
           downloadUrl: (out.content && out.content.download_url) || ("https://raw.githubusercontent.com/" + cfg.owner + "/" + cfg.repo + "/" + cfg.branch + "/" + path),
@@ -185,25 +214,41 @@ window.RKGithub = (function () {
     return upsertRepoFile("data/catalog.json", b64, message || "Update data/catalog.json");
   }
 
-  async function uploadPackageFile(file, versionTag, onProgress) {
+  async function uploadPackageFile(file, versionTag, onProgress, abortCtrl) {
     const cfg = loadConfig();
     if (!cfg.connected) throw new Error("Unlock Studio first.");
     const safeTag = String(versionTag || "v1.0").trim().replace(/[^a-zA-Z0-9._-]/g, "-") || "v1.0";
     const safeName = String(file.name || "tool.bin").replace(/[^a-zA-Z0-9._-]/g, "_");
     const sizeText = RKUI.formatBytes(file.size);
+    const termuxCmd = 'bash /sdcard/RK-Studio/rk-upload.sh "' + file.name + '" "' + safeName.replace(/\.[^.]+$/, "") + '" "' + safeTag + '" "APKs"';
 
     if (file.size > MAX_DIRECT_REPO_BYTES) {
-      return { useTermux: true, size: sizeText, command: 'bash /sdcard/RK-Studio/rk-upload.sh "' + file.name + '" "' + safeName.replace(/\.[^.]+$/, "") + '" "' + safeTag + '" "APKs"' };
+      return { useTermux: true, size: sizeText, command: termuxCmd };
     }
-    if (onProgress) onProgress({ stage: "Reading file...", pct: 8 });
+    if (onProgress) onProgress({ stage: "Reading " + sizeText + "...", pct: 6 });
     const b64 = await fileToBase64(file, function (p) {
-      if (onProgress) onProgress({ stage: "Preparing (" + p + "%)...", pct: Math.max(5, Math.round(p * 0.2)) });
+      if (onProgress) onProgress({ stage: "Preparing file (" + p + "%)...", pct: Math.max(6, Math.round(p * 0.14)) });
     });
+    if (abortCtrl && abortCtrl.aborted) {
+      const ab = new Error("Upload cancelled");
+      ab.name = "AbortError";
+      throw ab;
+    }
+    if (onProgress) onProgress({ stage: "Connecting to GitHub...", pct: 15 });
     const path = "uploads/" + safeTag + "/" + Date.now() + "_" + safeName;
-    const res = await upsertRepoFile(path, b64, "Upload " + safeName + " (" + safeTag + ")", function (pct, loaded, total) {
-      const uiPct = 20 + Math.round(pct * 0.8);
-      if (onProgress) onProgress({ stage: "Uploading " + uiPct + "% (" + sizeText + ")", pct: uiPct, loaded: loaded, total: total });
-    });
+    const res = await upsertRepoFile(path, b64, "Upload " + safeName + " (" + safeTag + ")", function (pct, loaded, total, startedAt) {
+      const ratio = total > 0 ? Math.min(1, loaded / total) : (pct / 100);
+      const realDone = Math.round(file.size * ratio);
+      const secs = Math.max(0.25, (Date.now() - (startedAt || Date.now())) / 1000);
+      const speed = RKUI.formatBytes(realDone / secs) + "/s";
+      const uiPct = pct >= 100 ? 100 : Math.min(99, 15 + Math.round(pct * 0.84));
+      if (onProgress) {
+        onProgress({
+          stage: pct >= 100 ? ("Uploaded (" + sizeText + ")") : (RKUI.formatBytes(realDone) + " / " + sizeText + " • " + speed),
+          pct: uiPct
+        });
+      }
+    }, abortCtrl);
     return { useTermux: false, size: sizeText, downloadUrl: res.downloadUrl };
   }
 
