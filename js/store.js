@@ -1,10 +1,12 @@
 (function () {
   "use strict";
 
+  const APP_CACHE_KEY = "rk_apps_cache_v3";
+  const GH_SYNC_TS_KEY = "rk_gh_sync_ts_v3";
   const CATEGORIES = ["IDEs", "APKs", "Compilers", "Termux", "Tools", "Scripts"];
   const TYPES = ["APK", "ZIP", "JAR", "SCRIPT", "BIN"];
 
-  const FALLBACK_APPS = [
+  const CORE_APPS = [
     {
       id: "primx-ide",
       name: "PrimX-IDE",
@@ -18,21 +20,87 @@
       downloadUrl: "https://github.com/rahulvloger202-max/RK-Studio/releases",
       githubRepo: "rahulvloger202-max/RK-Studio",
       description: "On-device Android Studio clone with Canvas code editor, ECJ/AAPT2/D8 APK builder, and PRoot terminal.",
-      changelog: "Public v6.1 release hosted directly on GitHub Releases.",
+      changelog: "Public v6.1 release.",
       updatedAt: "2026-12-10T00:00:00Z",
+      versions: []
+    },
+    {
+      id: "rk-upload-cli",
+      name: "RK Upload CLI",
+      version: "v2.0",
+      category: "Scripts",
+      fileType: "SCRIPT",
+      size: "4 KB",
+      featured: false,
+      iconUrl: "",
+      sha256: "",
+      downloadUrl: "https://raw.githubusercontent.com/rahulvloger202-max/RK-Studio/main/rk-upload.sh",
+      githubRepo: "",
+      description: "Termux script to upload APKs up to 2 GB to GitHub Releases and sync catalog.json.",
+      changelog: "Automatic catalog sync + SHA-256 checksum.",
+      updatedAt: "2026-12-16T00:00:00Z",
       versions: []
     }
   ];
 
+  function loadCachedApps() {
+    try {
+      const raw = localStorage.getItem(APP_CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.apps) && parsed.apps.length) return parsed;
+      }
+    } catch (e) {}
+    return { updatedAt: "2026-12-16T00:00:00Z", apps: CORE_APPS.slice() };
+  }
+
+  function saveCachedApps(apps, updatedAt) {
+    try { localStorage.setItem(APP_CACHE_KEY, JSON.stringify({ updatedAt: updatedAt || "", apps: apps })); } catch (e) {}
+  }
+
+  const initial = loadCachedApps();
   const state = {
     tab: "store",
     category: "All",
     search: "",
-    apps: [],
-    catalogUpdatedAt: "",
+    apps: initial.apps,
+    catalogUpdatedAt: initial.updatedAt,
     brandTapCount: 0,
     brandTapTimer: 0
   };
+
+  function mergeApps(baseList, extraList) {
+    const map = new Map();
+    (baseList || []).forEach(function (a) {
+      if (a && a.id) map.set(a.id, Object.assign({}, a));
+    });
+    (extraList || []).forEach(function (a) {
+      if (!a || !a.downloadUrl) return;
+      let matchKey = "";
+      map.forEach(function (val, key) {
+        if (val.downloadUrl === a.downloadUrl || (val.name && a.name && val.name.toLowerCase() === a.name.toLowerCase() && val.fileType === a.fileType)) {
+          matchKey = key;
+        }
+      });
+      if (matchKey) {
+        const prev = map.get(matchKey);
+        if (!prev.downloadUrl || /\/releases\/?$/i.test(prev.downloadUrl)) {
+          map.set(matchKey, Object.assign({}, prev, {
+            downloadUrl: a.downloadUrl,
+            size: a.size || prev.size,
+            version: a.version && a.version !== "Release" ? a.version : prev.version,
+            updatedAt: a.updatedAt || prev.updatedAt
+          }));
+        }
+      } else {
+        map.set(a.id, Object.assign({}, a));
+      }
+    });
+    return Array.from(map.values()).sort(function (x, y) {
+      if (Boolean(x.featured) !== Boolean(y.featured)) return x.featured ? -1 : 1;
+      return (Date.parse(y.updatedAt) || 0) - (Date.parse(x.updatedAt) || 0);
+    });
+  }
 
   function iconHtml(app) {
     if (app.iconUrl === "builtin:primx" || app.id === "primx-ide") return RKIcons.primxOfficialLogo();
@@ -45,7 +113,6 @@
     document.querySelectorAll("[data-ico]").forEach(function (el) {
       el.innerHTML = RKIcons.get(el.getAttribute("data-ico"));
     });
-    document.getElementById("headerDlIco").innerHTML = RKIcons.get("download");
     document.getElementById("searchIconSlot").innerHTML = RKIcons.get("search");
     document.getElementById("clearSearchBtn").innerHTML = RKIcons.get("close");
     document.getElementById("fabMainBtn").innerHTML = RKIcons.get("plus");
@@ -60,13 +127,9 @@
 
   function syncOwnerUi() {
     const unlocked = RKGithub.loadConfig().connected;
-    document.querySelectorAll(".owner-only").forEach(function (el) {
-      el.classList.toggle("hidden", !unlocked);
-    });
+    document.querySelectorAll(".owner-only").forEach(function (el) { el.classList.toggle("hidden", !unlocked); });
     const pill = document.getElementById("ownerModePill");
     if (pill) pill.classList.toggle("hidden", !unlocked);
-    const sub = document.getElementById("brandSubText");
-    if (sub) sub.textContent = unlocked ? "Owner Studio Active" : "Official Repo Channel";
   }
 
   function switchTab(tab) {
@@ -80,17 +143,37 @@
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  function updateStats() {
-    const mvn = RKMaven.getPackages();
-    document.getElementById("statAppsCount").textContent = String(state.apps.length);
-    document.getElementById("statMavenCount").textContent = String(mvn.length);
-    document.getElementById("tabCountStore").textContent = String(state.apps.length);
-    document.getElementById("tabCountMaven").textContent = String(mvn.length);
-    const latestTs = state.catalogUpdatedAt || RKMaven.getUpdatedAt();
-    document.getElementById("statLastSync").textContent = latestTs ? RKUI.formatDate(latestTs) : "Live";
+  function wireStoreActions(root) {
+    root.querySelectorAll("[data-app-det]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        const app = state.apps.find(function (x) { return x.id === el.getAttribute("data-app-det"); });
+        if (app) openAppModal(app);
+      });
+    });
+    root.querySelectorAll("[data-app-dl]").forEach(function (b) {
+      b.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        const app = state.apps.find(function (x) { return x.id === b.getAttribute("data-app-dl"); });
+        if (app) RKDownloader.start({ name: app.name, version: app.version, url: app.downloadUrl, type: app.fileType || "APK", sizeText: app.size, sha256: app.sha256 });
+      });
+    });
+    root.querySelectorAll("[data-app-ed]").forEach(function (b) {
+      b.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        const app = state.apps.find(function (x) { return x.id === b.getAttribute("data-app-ed"); });
+        if (app) openPublishModal(app);
+      });
+    });
+    root.querySelectorAll("[data-app-del]").forEach(function (b) {
+      b.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        deleteApp(b.getAttribute("data-app-del"));
+      });
+    });
   }
 
   function renderStore() {
+    const heroSlot = document.getElementById("featuredSlot");
     const grid = document.getElementById("storeGrid");
     const isOwner = RKGithub.loadConfig().connected;
     const q = state.search.trim().toLowerCase();
@@ -102,57 +185,54 @@
     });
 
     if (!list.length) {
-      grid.innerHTML = '<div class="empty-box">No matching APKs or tools found in this channel.</div>';
+      heroSlot.innerHTML = "";
+      grid.innerHTML = '<div class="empty-box">No apps or tools found.</div>';
       return;
     }
 
-    grid.innerHTML = list.map(function (a) {
-      return (
-        '<article class="hub-card' + (a.featured ? " featured" : "") + '">' +
-          '<div class="card-top">' +
-            '<div class="card-icon">' + iconHtml(a) + "</div>" +
-            '<div class="card-meta">' +
-              '<div class="card-title">' + RKUI.escapeHtml(a.name) + "</div>" +
-              '<div class="card-sub">' + RKUI.escapeHtml(a.category || "Tools") + " • " + RKUI.escapeHtml(RKUI.formatDate(a.updatedAt)) + "</div>" +
-              '<div class="badge-row">' +
-                '<span class="pill-badge cobalt">' + RKUI.escapeHtml(a.version || "v1.0") + "</span>" +
-                '<span class="pill-badge ok">' + RKUI.escapeHtml(a.fileType || "APK") + "</span>" +
-                '<span class="pill-badge orange">' + RKUI.escapeHtml(a.size || "GitHub") + "</span>" +
-              "</div>" +
+    let rows = list;
+    if (state.category === "All" && !q) {
+      const hero = list.find(function (x) { return x.featured; }) || list[0];
+      rows = list.filter(function (x) { return x.id !== hero.id; });
+      heroSlot.innerHTML =
+        '<article class="fd-hero" data-app-det="' + RKUI.escapeHtml(hero.id) + '">' +
+          '<div class="fd-hero-top">' +
+            '<div class="fd-hero-ico">' + iconHtml(hero) + "</div>" +
+            '<div class="fd-hero-info">' +
+              '<div class="fd-hero-title">' + RKUI.escapeHtml(hero.name) + "</div>" +
+              '<div class="fd-hero-meta">' + RKUI.escapeHtml(hero.category || "Tools") + " • " + RKUI.escapeHtml(hero.version || "v1.0") + " • " + RKUI.escapeHtml(hero.size || "GitHub") + "</div>" +
             "</div>" +
           "</div>" +
-          '<p class="card-desc">' + RKUI.escapeHtml(a.description || "") + "</p>" +
-          '<div class="card-actions">' +
-            '<button type="button" class="btn btn-primary btn-grow" data-app-dl="' + RKUI.escapeHtml(a.id) + '">' + RKIcons.get("download") + "<span>Download</span></button>" +
-            '<button type="button" class="btn btn-secondary" data-app-det="' + RKUI.escapeHtml(a.id) + '">' + RKIcons.get("info") + "<span>Details</span></button>" +
-            (isOwner ? '<button type="button" class="btn btn-secondary" data-app-ed="' + RKUI.escapeHtml(a.id) + '">' + RKIcons.get("edit") + "</button>" : "") +
-            (isOwner ? '<button type="button" class="btn btn-danger" data-app-del="' + RKUI.escapeHtml(a.id) + '">' + RKIcons.get("trash") + "</button>" : "") +
+          '<p class="fd-hero-desc">' + RKUI.escapeHtml(hero.description || "") + "</p>" +
+          '<div class="fd-hero-foot">' +
+            '<button type="button" class="fd-get-btn solid" data-app-dl="' + RKUI.escapeHtml(hero.id) + '">Install</button>' +
+            (isOwner ? '<button type="button" class="fd-mini-ico" data-app-ed="' + RKUI.escapeHtml(hero.id) + '">' + RKIcons.get("edit") + "</button>" : "") +
+            (isOwner ? '<button type="button" class="fd-mini-ico danger" data-app-del="' + RKUI.escapeHtml(hero.id) + '">' + RKIcons.get("trash") + "</button>" : "") +
+          "</div>" +
+        "</article>";
+      wireStoreActions(heroSlot);
+    } else {
+      heroSlot.innerHTML = "";
+    }
+
+    grid.innerHTML = rows.map(function (a) {
+      return (
+        '<article class="fd-row" data-app-det="' + RKUI.escapeHtml(a.id) + '">' +
+          '<div class="fd-app-ico">' + iconHtml(a) + "</div>" +
+          '<div class="fd-row-body">' +
+            '<div class="fd-row-title">' + RKUI.escapeHtml(a.name) + "</div>" +
+            '<div class="fd-row-desc">' + RKUI.escapeHtml(a.description || "") + "</div>" +
+            '<div class="fd-row-meta">' + RKUI.escapeHtml(a.version || "v1.0") + " • " + RKUI.escapeHtml(a.fileType || "APK") + " • " + RKUI.escapeHtml(a.size || "GitHub") + "</div>" +
+          "</div>" +
+          '<div class="fd-row-act">' +
+            '<button type="button" class="fd-get-btn" data-app-dl="' + RKUI.escapeHtml(a.id) + '">Get</button>' +
+            (isOwner ? '<button type="button" class="fd-mini-ico" data-app-ed="' + RKUI.escapeHtml(a.id) + '">' + RKIcons.get("edit") + "</button>" : "") +
+            (isOwner ? '<button type="button" class="fd-mini-ico danger" data-app-del="' + RKUI.escapeHtml(a.id) + '">' + RKIcons.get("trash") + "</button>" : "") +
           "</div>" +
         "</article>"
       );
     }).join("");
-
-    grid.querySelectorAll("[data-app-dl]").forEach(function (b) {
-      b.addEventListener("click", function () {
-        const app = state.apps.find(function (x) { return x.id === b.getAttribute("data-app-dl"); });
-        if (app) RKDownloader.start({ name: app.name, version: app.version, url: app.downloadUrl, type: app.fileType || "APK", sizeText: app.size, sha256: app.sha256 });
-      });
-    });
-    grid.querySelectorAll("[data-app-det]").forEach(function (b) {
-      b.addEventListener("click", function () {
-        const app = state.apps.find(function (x) { return x.id === b.getAttribute("data-app-det"); });
-        if (app) openAppModal(app);
-      });
-    });
-    grid.querySelectorAll("[data-app-ed]").forEach(function (b) {
-      b.addEventListener("click", function () {
-        const app = state.apps.find(function (x) { return x.id === b.getAttribute("data-app-ed"); });
-        if (app) openPublishModal(app);
-      });
-    });
-    grid.querySelectorAll("[data-app-del]").forEach(function (b) {
-      b.addEventListener("click", function () { deleteApp(b.getAttribute("data-app-del")); });
-    });
+    wireStoreActions(grid);
   }
 
   function renderUpdates() {
@@ -161,11 +241,11 @@
     const items = [];
 
     state.apps.forEach(function (a) {
-      items.push({ kind: a.fileType || "APK", name: a.name, sub: a.changelog || a.description || "", version: a.version || "v1.0", updatedAt: a.updatedAt || "", url: a.downloadUrl || "", sizeText: a.size || "" });
+      items.push({ kind: a.fileType || "APK", name: a.name, sub: a.changelog || a.description || "", version: a.version || "v1.0", updatedAt: a.updatedAt || "", url: a.downloadUrl || "", sizeText: a.size || "", icon: iconHtml(a) });
     });
     RKMaven.getPackages().forEach(function (p) {
       const u = RKMaven.buildUrls(p);
-      items.push({ kind: "MAVEN", name: p.name || p.artifact, sub: p.group + ":" + p.artifact, version: p.version, updatedAt: p.updatedAt || "", url: u.primary, sizeText: "." + u.primaryExt });
+      items.push({ kind: "MAVEN", name: p.name || p.artifact, sub: p.group + ":" + p.artifact, version: p.version, updatedAt: p.updatedAt || "", url: u.primary, sizeText: "." + u.primaryExt, icon: RKIcons.generateAppLogo(p.name || p.artifact, p.category) });
     });
 
     items.sort(function (a, b) { return (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0); });
@@ -175,20 +255,17 @@
 
     el.innerHTML = filtered.length ? filtered.map(function (it, idx) {
       return (
-        '<div class="update-row">' +
-          '<div style="min-width:0;flex:1;">' +
-            '<div class="badge-row" style="margin-top:0;margin-bottom:4px;">' +
-              '<span class="pill-badge ' + (it.kind === "MAVEN" ? "ok" : "orange") + '">' + RKUI.escapeHtml(it.kind) + "</span>" +
-              '<span class="pill-badge cobalt">' + RKUI.escapeHtml(it.version) + "</span>" +
-              '<span style="font-size:0.75rem;color:var(--muted);font-weight:700;">' + RKUI.escapeHtml(RKUI.formatDate(it.updatedAt)) + "</span>" +
-            "</div>" +
-            '<strong>' + RKUI.escapeHtml(it.name) + '</strong>' +
-            '<div class="card-sub">' + RKUI.escapeHtml(it.sub) + "</div>" +
+        '<article class="fd-row">' +
+          '<div class="fd-app-ico">' + it.icon + "</div>" +
+          '<div class="fd-row-body">' +
+            '<div class="fd-row-title">' + RKUI.escapeHtml(it.name) + "</div>" +
+            '<div class="fd-row-desc">' + RKUI.escapeHtml(it.sub) + "</div>" +
+            '<div class="fd-row-meta">' + RKUI.escapeHtml(it.version) + " • " + RKUI.escapeHtml(it.kind) + " • " + RKUI.escapeHtml(RKUI.formatDate(it.updatedAt)) + "</div>" +
           "</div>" +
-          '<button type="button" class="btn btn-primary btn-sm" data-upd-dl="' + idx + '">' + RKIcons.get("download") + "<span>Get</span></button>" +
-        "</div>"
+          '<div class="fd-row-act"><button type="button" class="fd-get-btn" data-upd-dl="' + idx + '">Get</button></div>' +
+        "</article>"
       );
-    }).join("") : '<div class="empty-box">No updates match your search.</div>';
+    }).join("") : '<div class="empty-box">No releases match your search.</div>';
 
     el.querySelectorAll("[data-upd-dl]").forEach(function (b) {
       b.addEventListener("click", function () {
@@ -202,49 +279,23 @@
     const dl = RKUI.safeUrl(app.downloadUrl) || "";
     const fname = String(app.name || "tool").replace(/\s+/g, "_") + "." + String(app.fileType || "apk").toLowerCase();
     const curlCmd = 'curl -fSL -o "' + fname + '" "' + dl + '"';
-    const versionsHtml = Array.isArray(app.versions) && app.versions.length
-      ? '<div class="field"><label>Previous Versions</label>' + app.versions.map(function (v, i) {
-          return '<div class="update-row"><div><strong>' + RKUI.escapeHtml(v.version) + '</strong><div class="card-sub">' + RKUI.escapeHtml(v.size || "") + " • " + RKUI.escapeHtml(RKUI.formatDate(v.updatedAt)) + '</div></div><button type="button" class="btn btn-secondary btn-sm" data-old-ver="' + i + '">Download</button></div>';
-        }).join("") + "</div>"
-      : "";
-
     const box = document.createElement("div");
     box.className = "form-stack";
     box.innerHTML =
-      '<div class="badge-row">' +
-        '<span class="pill-badge cobalt">' + RKUI.escapeHtml(app.version || "v1.0") + "</span>" +
-        '<span class="pill-badge ok">' + RKUI.escapeHtml(app.fileType || "APK") + "</span>" +
-        '<span class="pill-badge orange">' + RKUI.escapeHtml(app.size || "GitHub") + "</span>" +
-      "</div>" +
+      '<div class="fd-hero-meta">' + RKUI.escapeHtml(app.version || "v1.0") + " • " + RKUI.escapeHtml(app.fileType || "APK") + " • " + RKUI.escapeHtml(app.size || "GitHub") + "</div>" +
       '<p style="color:var(--muted);font-weight:600;">' + RKUI.escapeHtml(app.description || "") + "</p>" +
-      (app.changelog ? '<div class="field"><label>What\'s New</label><pre class="code-box">' + RKUI.escapeHtml(app.changelog) + "</pre></div>" : "") +
-      (app.sha256 ? '<div class="field"><label>SHA-256 Checksum</label><pre class="code-box">' + RKUI.escapeHtml(app.sha256) + '</pre><button type="button" class="btn btn-secondary btn-sm" id="cpAppSha">' + RKIcons.get("copy") + "<span>Copy SHA-256</span></button></div>" : "") +
-      '<div class="field"><label>Termux Direct Download</label><pre class="code-box">' + RKUI.escapeHtml(curlCmd) + '</pre><button type="button" class="btn btn-secondary btn-sm" id="cpAppCurl">' + RKIcons.get("terminal") + "<span>Copy cURL</span></button></div>" +
-      versionsHtml +
-      '<button type="button" class="btn btn-primary btn-full" id="detDlBtn">' + RKIcons.get("download") + "<span>Download in Background (" + RKUI.escapeHtml(app.size || "GitHub") + ")</span></button>";
+      (app.changelog ? '<div class="field"><label>Changes</label><pre class="code-box">' + RKUI.escapeHtml(app.changelog) + "</pre></div>" : "") +
+      (app.sha256 ? '<div class="field"><label>SHA-256</label><pre class="code-box">' + RKUI.escapeHtml(app.sha256) + '</pre><button type="button" class="btn btn-secondary btn-sm" id="cpAppSha">' + RKIcons.get("copy") + "<span>Copy SHA-256</span></button></div>" : "") +
+      '<div class="field"><label>Termux cURL</label><pre class="code-box">' + RKUI.escapeHtml(curlCmd) + '</pre><button type="button" class="btn btn-secondary btn-sm" id="cpAppCurl">' + RKIcons.get("terminal") + "<span>Copy cURL</span></button></div>" +
+      '<button type="button" class="btn btn-primary btn-full" id="detDlBtn">' + RKIcons.get("download") + "<span>Download (" + RKUI.escapeHtml(app.size || "GitHub") + ")</span></button>";
 
     box.querySelector("#detDlBtn").addEventListener("click", function () {
       RKDownloader.start({ name: app.name, version: app.version, url: dl, type: app.fileType || "APK", sizeText: app.size, sha256: app.sha256 });
     });
-    box.querySelectorAll("[data-old-ver]").forEach(function (b) {
-      b.addEventListener("click", function () {
-        const v = app.versions[Number(b.getAttribute("data-old-ver"))];
-        if (v) RKDownloader.start({ name: app.name, version: v.version, url: v.downloadUrl, type: app.fileType || "APK", sizeText: v.size });
-      });
-    });
     const shaBtn = box.querySelector("#cpAppSha");
     if (shaBtn) shaBtn.addEventListener("click", function () { RKUI.copyText(app.sha256, "SHA-256 copied"); });
-    box.querySelector("#cpAppCurl").addEventListener("click", function () { RKUI.copyText(curlCmd, "Termux cURL copied"); });
+    box.querySelector("#cpAppCurl").addEventListener("click", function () { RKUI.copyText(curlCmd, "cURL copied"); });
     RKUI.openModal({ title: app.name, content: box });
-  }
-
-  function openChannelInfoModal() {
-    const box = document.createElement("div");
-    box.className = "form-stack";
-    box.innerHTML =
-      '<p style="color:var(--muted);font-weight:600;">Yeh <strong>RK Studio Official Channel</strong> hai — ek F-Droid style read-only public repository jahan sirf verified APKs, Termux tools aur Maven CDN packages publish kiye jaate hain.</p>' +
-      '<div class="field"><label>Public Catalog Index URL (Auto-Updater Ready)</label><pre class="code-box">' + RKUI.escapeHtml(location.origin + location.pathname.replace(/[^/]*$/, "") + "data/catalog.json") + "</pre></div>";
-    RKUI.openModal({ title: "RK Studio Official Channel", content: box, small: true });
   }
 
   function openOwnerUnlockModal() {
@@ -252,39 +303,36 @@
     const form = document.createElement("form");
     form.className = "form-stack";
     form.innerHTML =
-      '<p style="color:var(--muted);font-size:0.86rem;font-weight:600;">Sirf official owner (<strong>@' + RKUI.escapeHtml(RKGithub.DEFAULT_OWNER) + "</strong>) ka GitHub token hi is channel ko edit kar sakta hai.</p>" +
-      '<div class="field"><label>Owner GitHub PAT (repo scope)</label><input type="password" id="ghPatIn" required value="' + RKUI.escapeHtml(cfg.token) + '" placeholder="ghp_..." /></div>' +
-      '<button type="submit" class="btn btn-primary btn-full" id="ghConnectBtn">Unlock Owner Studio</button>' +
-      (cfg.connected ? '<button type="button" class="btn btn-danger btn-full" id="ghClearBtn">Lock Owner Studio</button>' : "");
+      '<div class="field"><label>Owner GitHub Token</label><input type="password" id="ghPatIn" required value="' + RKUI.escapeHtml(cfg.token) + '" placeholder="ghp_..." /></div>' +
+      '<button type="submit" class="btn btn-primary btn-full" id="ghConnectBtn">Unlock</button>' +
+      (cfg.connected ? '<button type="button" class="btn btn-danger btn-full" id="ghClearBtn">Lock</button>' : "");
 
     form.addEventListener("submit", async function (ev) {
       ev.preventDefault();
       const btn = form.querySelector("#ghConnectBtn");
       btn.disabled = true;
-      btn.textContent = "Verifying owner...";
+      btn.textContent = "Checking...";
       try {
         await RKGithub.verifyAndConnect(form.querySelector("#ghPatIn").value, RKGithub.DEFAULT_REPO, "main");
         syncOwnerUi();
         renderStore();
         RKUI.closeModal();
-        RKUI.toast("Owner Studio Unlocked", "ok");
+        RKUI.toast("Studio unlocked", "ok");
       } catch (err) {
         RKUI.toast(err.message, "danger");
         btn.disabled = false;
-        btn.textContent = "Unlock Owner Studio";
+        btn.textContent = "Unlock";
       }
     });
-
     const clr = form.querySelector("#ghClearBtn");
     if (clr) clr.addEventListener("click", function () {
       RKGithub.clearConfig();
       syncOwnerUi();
       renderStore();
       RKUI.closeModal();
-      RKUI.toast("Owner Studio Locked", "warn");
+      RKUI.toast("Studio locked", "warn");
     });
-
-    RKUI.openModal({ title: "Owner Studio Access", content: form, small: true });
+    RKUI.openModal({ title: "Studio Access", content: form, small: true });
   }
 
   function openPublishModal(editApp) {
@@ -292,43 +340,57 @@
     const a = editApp || {};
     let iconData = a.iconUrl || "";
     let sha256 = a.sha256 || "";
+    let selCat = a.category || "APKs";
+    let selType = a.fileType || "APK";
 
     const form = document.createElement("form");
     form.className = "form-stack";
     form.innerHTML =
       '<div class="card-actions">' +
         '<input type="file" id="pubFileIn" class="hidden" />' +
-        '<button type="button" class="btn btn-ok btn-grow" id="pubPickFileBtn">' + RKIcons.get("upload") + "<span>Upload Tool (&lt;=20 MB)</span></button>" +
-        '<button type="button" class="btn btn-secondary" id="pubBucketBtn"><span>Pick rk-uploads</span></button>' +
+        '<button type="button" class="btn btn-ok btn-grow" id="pubPickFileBtn">' + RKIcons.get("upload") + "<span>Upload (&lt;=20 MB)</span></button>" +
+        '<button type="button" class="btn btn-secondary" id="pubBucketBtn"><span>rk-uploads</span></button>' +
       "</div>" +
       '<div id="pubFileNote" class="code-box hidden"></div>' +
       '<div id="pubBucketList" class="updates-list hidden"></div>' +
       '<div class="form-grid-2">' +
-        '<div class="field"><label>App / Tool Name</label><input type="text" id="pubName" required value="' + RKUI.escapeHtml(a.name || "") + '" placeholder="e.g. PrimX-IDE" /></div>' +
+        '<div class="field"><label>Name</label><input type="text" id="pubName" required value="' + RKUI.escapeHtml(a.name || "") + '" placeholder="PrimX-IDE" /></div>' +
         '<div class="field"><label>Version</label><input type="text" id="pubVer" required value="' + RKUI.escapeHtml(a.version || "v1.0") + '" /></div>' +
       "</div>" +
+      '<div class="field"><label>Category</label><div class="pill-picker" id="pubCatPick">' +
+        CATEGORIES.map(function (c) { return '<button type="button" class="pick-chip' + (c === selCat ? " active" : "") + '" data-v="' + c + '">' + c + "</button>"; }).join("") +
+      "</div></div>" +
+      '<div class="field"><label>Type</label><div class="pill-picker" id="pubTypePick">' +
+        TYPES.map(function (t) { return '<button type="button" class="pick-chip' + (t === selType ? " active" : "") + '" data-v="' + t + '">' + t + "</button>"; }).join("") +
+      "</div></div>" +
       '<div class="form-grid-2">' +
-        '<div class="field"><label>Category</label><select id="pubCat">' + CATEGORIES.map(function (c) { return '<option value="' + c + '"' + (c === a.category ? " selected" : "") + ">" + c + "</option>"; }).join("") + "</select></div>" +
-        '<div class="field"><label>File Type</label><select id="pubType">' + TYPES.map(function (t) { return '<option value="' + t + '"' + (t === a.fileType ? " selected" : "") + ">" + t + "</option>"; }).join("") + "</select></div>" +
+        '<div class="field"><label>Size</label><input type="text" id="pubSize" required value="' + RKUI.escapeHtml(a.size || "") + '" placeholder="24 MB" /></div>' +
+        '<div class="field"><label>Icon</label><input type="file" id="pubIconIn" accept="image/*" class="hidden" /><button type="button" class="btn btn-secondary btn-full" id="pubIconBtn">' + RKIcons.get("image") + "<span>Icon</span></button></div>" +
       "</div>" +
-      '<div class="form-grid-2">' +
-        '<div class="field"><label>Size</label><input type="text" id="pubSize" required value="' + RKUI.escapeHtml(a.size || "") + '" placeholder="e.g. 24 MB" /></div>' +
-        '<div class="field"><label>Icon</label><input type="file" id="pubIconIn" accept="image/*" class="hidden" /><button type="button" class="btn btn-secondary btn-full" id="pubIconBtn">' + RKIcons.get("image") + "<span>Pick Icon</span></button></div>" +
-      "</div>" +
-      '<div class="field"><label>Direct Download URL</label><input type="url" id="pubUrl" required class="mono-in" value="' + RKUI.escapeHtml(a.downloadUrl || "") + '" placeholder="https://github.com/.../releases/download/..." /></div>' +
+      '<div class="field"><label>Direct URL</label><input type="url" id="pubUrl" required class="mono-in" value="' + RKUI.escapeHtml(a.downloadUrl || "") + '" placeholder="https://github.com/..." /></div>' +
       '<div class="field"><label>Description</label><textarea id="pubDesc" required>' + RKUI.escapeHtml(a.description || "") + "</textarea></div>" +
-      '<div class="field"><label>Changelog</label><input type="text" id="pubLog" value="' + RKUI.escapeHtml(a.changelog || "") + '" placeholder="Release notes..." /></div>' +
-      '<button type="submit" class="btn btn-primary btn-full" id="pubSaveBtn">' + (editApp ? "Update Channel Entry" : "Publish to Official Channel") + "</button>";
+      '<div class="field"><label>Changes</label><input type="text" id="pubLog" value="' + RKUI.escapeHtml(a.changelog || "") + '" /></div>' +
+      '<button type="submit" class="btn btn-primary btn-full" id="pubSaveBtn">' + (editApp ? "Save Changes" : "Publish") + "</button>";
+
+    function setPick(selId, val) {
+      form.querySelectorAll("#" + selId + " .pick-chip").forEach(function (c) { c.classList.toggle("active", c.getAttribute("data-v") === val); });
+    }
+    form.querySelectorAll("#pubCatPick .pick-chip").forEach(function (b) {
+      b.addEventListener("click", function () { selCat = b.getAttribute("data-v"); setPick("pubCatPick", selCat); });
+    });
+    form.querySelectorAll("#pubTypePick .pick-chip").forEach(function (b) {
+      b.addEventListener("click", function () { selType = b.getAttribute("data-v"); setPick("pubTypePick", selType); });
+    });
 
     const note = form.querySelector("#pubFileNote");
     const bucketList = form.querySelector("#pubBucketList");
 
     form.querySelector("#pubBucketBtn").addEventListener("click", async function () {
       bucketList.classList.remove("hidden");
-      bucketList.innerHTML = '<div class="card-sub">Loading rk-uploads assets...</div>';
+      bucketList.innerHTML = '<div class="card-sub">Loading...</div>';
       try {
         const assets = await RKGithub.listUploadAssets();
-        if (!assets.length) { bucketList.innerHTML = '<div class="card-sub">Abhi rk-uploads mein koi file nahi hai.</div>'; return; }
+        if (!assets.length) { bucketList.innerHTML = '<div class="card-sub">Empty</div>'; return; }
         bucketList.innerHTML = assets.slice(0, 12).map(function (as, idx) {
           return '<div class="update-row"><div><strong class="mono">' + RKUI.escapeHtml(as.name) + '</strong><div class="card-sub">' + RKUI.escapeHtml(as.size) + '</div></div><button type="button" class="btn btn-primary btn-sm" data-pick-as="' + idx + '">Use</button></div>';
         }).join("");
@@ -359,10 +421,11 @@
       if (!f) return;
       if (!form.querySelector("#pubName").value.trim()) form.querySelector("#pubName").value = f.name.replace(/\.[^.]+$/, "");
       form.querySelector("#pubSize").value = RKUI.formatBytes(f.size);
-      if (/\.apk$/i.test(f.name)) form.querySelector("#pubType").value = "APK";
-      else if (/\.jar$/i.test(f.name)) form.querySelector("#pubType").value = "JAR";
-      else if (/\.sh$/i.test(f.name)) form.querySelector("#pubType").value = "SCRIPT";
-      else if (/\.zip$/i.test(f.name)) form.querySelector("#pubType").value = "ZIP";
+      if (/\.apk$/i.test(f.name)) selType = "APK";
+      else if (/\.jar$/i.test(f.name)) selType = "JAR";
+      else if (/\.sh$/i.test(f.name)) selType = "SCRIPT";
+      else if (/\.zip$/i.test(f.name)) selType = "ZIP";
+      setPick("pubTypePick", selType);
 
       note.classList.remove("hidden");
       note.textContent = "Computing SHA-256...";
@@ -370,12 +433,12 @@
       try {
         const res = await RKGithub.uploadPackageFile(f, form.querySelector("#pubVer").value, function (m) { note.textContent = m; });
         if (res.useTermux) {
-          note.textContent = "File > 20 MB (" + res.size + "). Run in Termux:\n" + res.command;
+          note.textContent = "Run in Termux:\n" + res.command;
           RKUI.copyText(res.command, "Termux command copied");
         } else {
           form.querySelector("#pubUrl").value = res.downloadUrl;
-          note.textContent = "Uploaded to GitHub! SHA-256: " + sha256;
-          RKUI.toast("Uploaded!", "ok");
+          note.textContent = "Uploaded. SHA-256: " + sha256;
+          RKUI.toast("Uploaded", "ok");
         }
       } catch (err) { note.textContent = err.message; RKUI.toast(err.message, "danger"); }
     });
@@ -384,7 +447,7 @@
       ev.preventDefault();
       const btn = form.querySelector("#pubSaveBtn");
       btn.disabled = true;
-      btn.textContent = "Publishing...";
+      btn.textContent = "Saving...";
       try {
         const catalog = await RKGithub.readCatalogFromGitHub();
         const apps = Array.isArray(catalog.apps) ? catalog.apps : [];
@@ -392,61 +455,76 @@
         const id = a.id || (name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-" + Date.now().toString().slice(-4));
         const prevIdx = apps.findIndex(function (x) { return x.id === id; });
         const prev = prevIdx >= 0 ? apps[prevIdx] : null;
-        const versions = prev && Array.isArray(prev.versions) ? prev.versions.slice(0, 8) : [];
-        const newVer = form.querySelector("#pubVer").value.trim();
-        if (prev && prev.version && prev.version !== newVer && prev.downloadUrl) {
-          versions.unshift({ version: prev.version, size: prev.size, downloadUrl: prev.downloadUrl, updatedAt: prev.updatedAt });
-        }
         const item = {
-          id: id, name: name, version: newVer,
-          category: form.querySelector("#pubCat").value,
-          fileType: form.querySelector("#pubType").value,
-          size: form.querySelector("#pubSize").value.trim(),
-          featured: Boolean(prev && prev.featured),
-          iconUrl: iconData, sha256: sha256,
+          id: id, name: name, version: form.querySelector("#pubVer").value.trim(),
+          category: selCat, fileType: selType, size: form.querySelector("#pubSize").value.trim(),
+          featured: Boolean(prev && prev.featured), iconUrl: iconData, sha256: sha256,
           downloadUrl: form.querySelector("#pubUrl").value.trim(),
           githubRepo: prev ? (prev.githubRepo || "") : "",
           description: form.querySelector("#pubDesc").value.trim(),
           changelog: form.querySelector("#pubLog").value.trim(),
-          updatedAt: new Date().toISOString(),
-          versions: versions
+          updatedAt: new Date().toISOString(), versions: prev && Array.isArray(prev.versions) ? prev.versions : []
         };
         if (prevIdx >= 0) apps[prevIdx] = item;
         else apps.unshift(item);
 
-        await RKGithub.saveCatalogToGitHub({ apps: apps }, (editApp ? "Update " : "Publish ") + name + " " + newVer);
+        await RKGithub.saveCatalogToGitHub({ apps: apps }, (editApp ? "Update " : "Publish ") + name);
         state.apps = apps;
         state.catalogUpdatedAt = item.updatedAt;
+        saveCachedApps(state.apps, state.catalogUpdatedAt);
         renderStore();
         renderUpdates();
-        updateStats();
         RKUI.closeModal();
-        RKUI.toast(name + " published!", "ok");
+        RKUI.toast("Saved " + name, "ok");
       } catch (err) {
         RKUI.toast(err.message, "danger");
         btn.disabled = false;
-        btn.textContent = "Retry Publish";
+        btn.textContent = "Retry";
       }
     });
-
-    RKUI.openModal({ title: editApp ? ("Edit " + a.name) : "Publish to Channel", content: form });
+    RKUI.openModal({ title: editApp ? ("Edit " + a.name) : "Publish", content: form });
   }
 
   async function deleteApp(id) {
     const app = state.apps.find(function (x) { return x.id === id; });
     if (!app) return;
-    const ok = await RKUI.confirmDialog("Delete " + app.name + "?", "Remove this entry from the official channel?", "Delete", true);
+    const ok = await RKUI.confirmDialog("Delete " + app.name + "?", "Remove this entry from catalog?", "Delete", true);
     if (!ok) return;
     try {
       const catalog = await RKGithub.readCatalogFromGitHub();
       const apps = (catalog.apps || []).filter(function (x) { return x.id !== id; });
       await RKGithub.saveCatalogToGitHub({ apps: apps }, "Remove " + app.name);
       state.apps = apps;
+      saveCachedApps(state.apps, new Date().toISOString());
       renderStore();
       renderUpdates();
-      updateStats();
       RKUI.toast("Deleted " + app.name, "warn");
     } catch (err) { RKUI.toast(err.message, "danger"); }
+  }
+
+  async function syncAllGitHubIntoCatalog(saveToRepo) {
+    try {
+      const ghApps = await RKGithub.fetchAllOwnerReleases();
+      if (!ghApps.length) {
+        if (saveToRepo) RKUI.toast("No new GitHub assets found", "warn");
+        return;
+      }
+      state.apps = mergeApps(state.apps, ghApps);
+      state.catalogUpdatedAt = new Date().toISOString();
+      saveCachedApps(state.apps, state.catalogUpdatedAt);
+      renderStore();
+      renderUpdates();
+      try { localStorage.setItem(GH_SYNC_TS_KEY, String(Date.now())); } catch (e) {}
+
+      if (saveToRepo && RKGithub.loadConfig().connected) {
+        await RKGithub.saveCatalogToGitHub({ apps: state.apps }, "Sync GitHub APKs");
+        RKUI.toast("Synced " + state.apps.length + " items", "ok");
+      } else if (saveToRepo) {
+        RKUI.toast("Loaded " + ghApps.length + " assets", "ok");
+      }
+    } catch (err) {
+      if (saveToRepo) RKUI.toast(err.message, "danger");
+    }
   }
 
   function openTermuxGuideModal() {
@@ -454,27 +532,33 @@
     const box = document.createElement("div");
     box.className = "form-stack";
     box.innerHTML =
-      '<p style="color:var(--muted);font-weight:600;">PrimX-IDE Termux se 2 GB tak APK upload karne ke liye yeh 1 command chalao — GitHub Releases + <code>data/catalog.json</code> dono auto-update honge:</p>' +
       '<pre class="code-box">' + RKUI.escapeHtml(cmd) + "</pre>" +
       '<button type="button" class="btn btn-primary btn-full" id="cpTermuxCmd">' + RKIcons.get("copy") + "<span>Copy Command</span></button>";
-    box.querySelector("#cpTermuxCmd").addEventListener("click", function () { RKUI.copyText(cmd, "Command copied"); });
+    box.querySelector("#cpTermuxCmd").addEventListener("click", function () { RKUI.copyText(cmd, "Copied"); });
     RKUI.openModal({ title: "Termux 2GB Upload", content: box, small: true });
   }
 
-  async function loadAll() {
+  async function syncBackground(forceGh) {
     try {
-      const res = await fetch("./data/catalog.json?t=" + Date.now(), { cache: "no-store" });
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      const data = await res.json();
-      state.apps = Array.isArray(data.apps) && data.apps.length ? data.apps : FALLBACK_APPS.slice();
-      state.catalogUpdatedAt = data.updatedAt || "";
-    } catch (e) {
-      state.apps = FALLBACK_APPS.slice();
+      const res = await fetch("./data/catalog.json");
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.apps) && data.apps.length) {
+          state.apps = mergeApps(data.apps, state.apps);
+          state.catalogUpdatedAt = data.updatedAt || state.catalogUpdatedAt;
+          saveCachedApps(state.apps, state.catalogUpdatedAt);
+          renderStore();
+          renderUpdates();
+        }
+      }
+    } catch (e) {}
+
+    RKMaven.syncRemote(function () { renderUpdates(); });
+
+    const lastGh = Number(localStorage.getItem(GH_SYNC_TS_KEY) || 0);
+    if (forceGh || (Date.now() - lastGh > 1800000)) {
+      syncAllGitHubIntoCatalog(false);
     }
-    await RKMaven.load();
-    renderStore();
-    renderUpdates();
-    updateStats();
   }
 
   function init() {
@@ -483,10 +567,11 @@
     RKDownloader.wire();
     RKMaven.wire();
 
-    document.getElementById("themeToggleBtn").addEventListener("click", function () { RKUI.toggleTheme(); syncThemeIcon(); });
-    document.getElementById("headerDlBtn").addEventListener("click", function () { switchTab("downloads"); });
+    renderStore();
+    renderUpdates();
 
-    /* Secret 5-tap on RK Logo to open Owner Studio */
+    document.getElementById("themeToggleBtn").addEventListener("click", function () { RKUI.toggleTheme(); syncThemeIcon(); });
+
     document.getElementById("brandHomeBtn").addEventListener("click", function () {
       state.brandTapCount += 1;
       clearTimeout(state.brandTapTimer);
@@ -504,9 +589,9 @@
     document.querySelectorAll(".nav-tab").forEach(function (b) {
       b.addEventListener("click", function () { switchTab(b.getAttribute("data-tab")); });
     });
-    document.querySelectorAll("#storeCatStrip .chip").forEach(function (b) {
+    document.querySelectorAll("#storeCatStrip .fd-chip").forEach(function (b) {
       b.addEventListener("click", function () {
-        document.querySelectorAll("#storeCatStrip .chip").forEach(function (c) { c.classList.remove("active"); });
+        document.querySelectorAll("#storeCatStrip .fd-chip").forEach(function (c) { c.classList.remove("active"); });
         b.classList.add("active");
         state.category = b.getAttribute("data-cat") || "All";
         renderStore();
@@ -534,20 +619,12 @@
     const fabWrap = document.getElementById("fabWrap");
     document.getElementById("fabMainBtn").addEventListener("click", function () { fabWrap.classList.toggle("open"); });
     document.getElementById("fabPublishBtn").addEventListener("click", function () { fabWrap.classList.remove("open"); openPublishModal(null); });
+    document.getElementById("fabSyncGhBtn").addEventListener("click", function () { fabWrap.classList.remove("open"); RKUI.toast("Syncing GitHub...", "ok"); syncAllGitHubIntoCatalog(true); });
     document.getElementById("fabGuideBtn").addEventListener("click", function () { fabWrap.classList.remove("open"); openTermuxGuideModal(); });
-    document.getElementById("fabLockBtn").addEventListener("click", function () {
-      fabWrap.classList.remove("open");
-      RKGithub.clearConfig();
-      syncOwnerUi();
-      renderStore();
-      RKUI.toast("Owner Studio Locked", "warn");
-    });
-    document.getElementById("fabDownloadsBtn").addEventListener("click", function () { fabWrap.classList.remove("open"); switchTab("downloads"); });
-    document.getElementById("fabMavenBtn").addEventListener("click", function () { fabWrap.classList.remove("open"); switchTab("maven"); document.getElementById("mvnCoordInput").focus(); });
-    document.getElementById("fabInfoBtn").addEventListener("click", function () { fabWrap.classList.remove("open"); openChannelInfoModal(); });
-    document.getElementById("updatesSyncBtn").addEventListener("click", function () { loadAll().then(function () { RKUI.toast("Channel index refreshed", "ok"); }); });
+    document.getElementById("fabLockBtn").addEventListener("click", function () { fabWrap.classList.remove("open"); RKGithub.clearConfig(); syncOwnerUi(); renderStore(); RKUI.toast("Studio locked", "warn"); });
+    document.getElementById("updatesSyncBtn").addEventListener("click", function () { RKUI.toast("Refreshing...", "ok"); syncBackground(true); });
 
-    loadAll();
+    syncBackground(false);
   }
 
   init();

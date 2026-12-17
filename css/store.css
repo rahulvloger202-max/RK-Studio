@@ -479,7 +479,32 @@ a { color: inherit; text-decoration: none; }
 .resolver-head h2, .section-bar h2 { font-size: 1.08rem; font-weight: 900; }
 .resolver-head p, .section-bar p { font-size: 0.84rem; color: var(--muted); margin-top: 2px; }
 
-.resolver-row { display: grid; grid-template-columns: 1fr auto auto auto; gap: 8px; }
+.resolver-search-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-bottom: 10px; }
+.resolver-search-row input {
+  background: var(--surface-2);
+  border: var(--stroke) solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  outline: none;
+  width: 100%;
+}
+.resolver-search-row input:focus { border-color: var(--accent); }
+.resolver-picks { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+.pill-picker { display: flex; flex-wrap: wrap; gap: 6px; }
+.pick-chip {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: var(--stroke) solid var(--border);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.pick-chip.active { background: var(--accent); border-color: var(--accent); color: #ffffff; }
 .resolver-row input, .resolver-row select, .field input, .field select, .field textarea {
   background: var(--surface-2);
   border: var(--stroke) solid var(--border);
