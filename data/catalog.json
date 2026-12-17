@@ -1,5 +1,4 @@
 {
-  "updatedAt": "2026-12-16T13:30:00Z",
   "apps": [
     {
       "id": "primx-ide",
@@ -17,23 +16,7 @@
       "changelog": "Public v6.1 release hosted on GitHub Releases.",
       "updatedAt": "2026-12-10T00:00:00Z",
       "versions": []
-    },
-    {
-      "id": "rk-upload-cli",
-      "name": "RK Upload CLI",
-      "version": "v2.0",
-      "category": "Scripts",
-      "fileType": "SCRIPT",
-      "size": "4 KB",
-      "featured": false,
-      "iconUrl": "",
-      "sha256": "",
-      "downloadUrl": "https://raw.githubusercontent.com/rahulvloger202-max/RK-Studio/main/rk-upload.sh",
-      "githubRepo": "",
-      "description": "Termux uploader script to push APKs up to 2 GB to GitHub Releases and auto-update catalog.json.",
-      "changelog": "Added automatic catalog.json sync and git remote detection.",
-      "updatedAt": "2026-12-16T00:00:00Z",
-      "versions": []
     }
-  ]
+  ],
+  "updatedAt": "2026-12-17T00:50:58.387Z"
 }
