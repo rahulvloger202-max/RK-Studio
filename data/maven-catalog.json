@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-18T11:45:42Z",
+  "updatedAt": "2026-12-18T17:06:01Z",
   "packages": [
     {
       "id": "ecj-compiler",
@@ -138,12 +138,12 @@
       "name": "AndroidX Activity",
       "group": "androidx.activity",
       "artifact": "activity",
-      "version": "1.13.0",
+      "version": "1.13.1",
       "repo": "google",
       "packaging": "aar",
       "category": "AndroidX",
       "description": "ComponentActivity, ActivityResultContracts, and edge-to-edge.",
-      "updatedAt": "2026-12-18T11:45:42Z"
+      "updatedAt": "2026-12-18T17:06:01Z"
     },
     {
       "id": "androidx-fragment",
