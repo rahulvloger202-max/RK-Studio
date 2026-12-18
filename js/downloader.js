@@ -44,22 +44,14 @@ window.RKDownloader = (function () {
   }
 
   function triggerSilentNativeDownload(url, filename) {
-    try {
-      const iframe = document.createElement("iframe");
-      iframe.style.display = "none";
-      iframe.setAttribute("aria-hidden", "true");
-      iframe.src = url;
-      document.body.appendChild(iframe);
-      setTimeout(function () { iframe.remove(); }, 60000);
-    } catch (e) {
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = filename;
-      a.style.display = "none";
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(function () { a.remove(); }, 1000);
-    }
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename || "";
+    a.rel = "noopener noreferrer";
+    a.style.display = "none";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { a.remove(); }, 1500);
   }
 
   function canStreamDirectly(url) {
@@ -250,6 +242,11 @@ window.RKDownloader = (function () {
       const res = await fetch(job.url, { signal: job.controller.signal, mode: "cors" });
       if (!res.ok) throw new Error("HTTP " + res.status);
       const total = Number(res.headers.get("content-length") || 0);
+      if (total > 15 * 1024 * 1024) {
+        try { job.controller.abort(); } catch (e) {}
+        startNativeTracked(job);
+        return;
+      }
       if (!res.body || !res.body.getReader) {
         const blob = await res.blob();
         triggerBlobSave(blob, job.filename);

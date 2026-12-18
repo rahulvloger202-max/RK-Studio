@@ -97,10 +97,19 @@ window.RKCloud = (function () {
   async function signInWithGoogle() {
     if (!isReady()) throw new Error("Cloud auth is still loading.");
     const provider = new firebase.auth.GoogleAuthProvider();
-    const res = await auth.signInWithPopup(provider);
-    currentUser = mapUser(res.user);
-    notify();
-    return currentUser;
+    try {
+      const res = await auth.signInWithPopup(provider);
+      currentUser = mapUser(res.user);
+      notify();
+      return currentUser;
+    } catch (err) {
+      const code = err && err.code ? String(err.code) : "";
+      if (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-this-environment") {
+        await auth.signInWithRedirect(provider);
+        return null;
+      }
+      throw err;
+    }
   }
 
   async function sendPasswordReset(email) {

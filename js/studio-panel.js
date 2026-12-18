@@ -529,6 +529,11 @@ window.RKStudioPanel = (function () {
             });
             screenshots.push(res.downloadUrl);
           } else {
+            const totalChars = screenshots.reduce(function (acc, s) { return acc + String(s || "").length; }, 0);
+            if (totalChars + comp.previewUrl.length > 720000) {
+              RKUI.toast("Screenshot limit reached for cloud listing", "warn");
+              break;
+            }
             screenshots.push(comp.previewUrl);
             const tp = Math.round(((i + 1) / files.length) * 100);
             sPct.textContent = tp + "%";
@@ -595,9 +600,9 @@ window.RKStudioPanel = (function () {
       if (!nameIn.value.trim()) nameIn.value = f.name.replace(/\.[^.]+$/, "");
       root.querySelector("#pubSize").value = RKUI.formatBytes(f.size);
       if (/\.apk$/i.test(f.name)) selType = "APK";
-      else if (/\.jar$/i.test(f.name)) selType = "JAR";
+      else if (/\.(jar|aar)$/i.test(f.name)) selType = "JAR";
       else if (/\.sh$/i.test(f.name)) selType = "SCRIPT";
-      else if (/\.zip$/i.test(f.name)) selType = "ZIP";
+      else if (/\.(zip|tar|gz|xz|7z)$/i.test(f.name)) selType = "ZIP";
       root.querySelectorAll("#pubTypePick .pick-chip").forEach(function (c) { c.classList.toggle("active", c.getAttribute("data-v") === selType); });
 
       fileUploading = true;

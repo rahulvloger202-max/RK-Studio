@@ -92,7 +92,7 @@ window.RKMaven = (function () {
 
   async function syncRemote(onDone) {
     try {
-      const res = await fetch("./data/maven-catalog.json");
+      const res = await fetch("./data/maven-catalog.json?t=" + Date.now(), { cache: "no-store" });
       if (!res.ok) throw new Error("HTTP " + res.status);
       const data = await res.json();
       if (Array.isArray(data.packages) && data.packages.length) {
@@ -220,7 +220,9 @@ window.RKMaven = (function () {
         return;
       }
       const mapped = docs.map(function (d) {
-        const pkg = { group: d.g, artifact: d.a, version: d.latestVersion || d.v, repo: "central", packaging: d.p || state.selExt };
+        const rawP = String(d.p || state.selExt || "jar").toLowerCase();
+        const normP = (rawP === "aar" || rawP === "pom" || rawP === "jar") ? rawP : "jar";
+        const pkg = { group: d.g, artifact: d.a, version: d.latestVersion || d.v, repo: "central", packaging: normP };
         return { pkg: pkg, u: buildUrls(pkg) };
       });
       out.innerHTML = mapped.map(function (m, i) {

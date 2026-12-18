@@ -47,13 +47,13 @@ esac
 
 echo "[1/4] Checking GitHub Release bucket ($OWNER/$REPO -> $TAG)..."
 REL_JSON="$(curl -sS -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$OWNER/$REPO/releases/tags/$TAG")"
-REL_ID="$(printf "%s" "$REL_JSON" | sed -n 's/.*"id": \([0-9]*\).*/\1/p' | head -n 1)"
+REL_ID="$(printf "%s" "$REL_JSON" | sed -n 's/.*"id":[[:space:]]*\([0-9]*\).*/\1/p' | head -n 1)"
 
 if [ -z "$REL_ID" ]; then
   REL_JSON="$(curl -sS -X POST -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
     -d "{\"tag_name\":\"$TAG\",\"name\":\"RK Hub Direct Uploads\",\"body\":\"Direct APK & tool releases\"}" \
     "https://api.github.com/repos/$OWNER/$REPO/releases")"
-  REL_ID="$(printf "%s" "$REL_JSON" | sed -n 's/.*"id": \([0-9]*\).*/\1/p' | head -n 1)"
+  REL_ID="$(printf "%s" "$REL_JSON" | sed -n 's/.*"id":[[:space:]]*\([0-9]*\).*/\1/p' | head -n 1)"
 fi
 
 if [ -z "$REL_ID" ]; then
@@ -68,7 +68,7 @@ UP_JSON="$(curl --progress-bar -X POST \
   --data-binary @"$FILE" \
   "https://uploads.github.com/repos/$OWNER/$REPO/releases/$REL_ID/assets?name=$SAFE_NAME")"
 
-DL_URL="$(printf "%s" "$UP_JSON" | sed -n 's/.*"browser_download_url": "\([^"]*\)".*/\1/p' | head -n 1)"
+DL_URL="$(printf "%s" "$UP_JSON" | sed -n 's/.*"browser_download_url":[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)"
 if [ -z "$DL_URL" ]; then
   echo "Upload failed:"
   echo "$UP_JSON"
@@ -81,7 +81,7 @@ if [ -f "$CATALOG" ] && command -v python3 >/dev/null 2>&1; then
   python3 - "$CATALOG" "$APP_NAME" "$APP_VER" "$APP_CAT" "$FILE_TYPE" "$SIZE_MB" "$SHA256" "$DL_URL" <<'PY'
 import json, re, sys, datetime
 path, name, ver, cat, ftype, size, sha, url = sys.argv[1:9]
-now = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 with open(path, "r", encoding="utf-8") as f:
     data = json.load(f)
 apps = data.get("apps", [])
