@@ -4,24 +4,7 @@
     "name": "RK Studio",
     "logoUrl": ""
   },
-  "apps": [
-    {
-      "id": "app-release-apk-0199",
-      "name": "app-release.apk",
-      "version": "",
-      "category": "Scripts",
-      "fileType": "SCRIPT",
-      "size": "245.4 KB",
-      "featured": false,
-      "iconUrl": "",
-      "screenshots": [],
-      "sha256": "c24f4ffacaf811b1492c3cf92c5d66c781df124274a8da1bb4e9d213470d2c55",
-      "downloadUrl": "https://raw.githubusercontent.com/rahulvloger202-max/RK-Studio/main/uploads/v1.0/1797501227328_app-release.apk.idsig",
-      "githubRepo": "",
-      "description": "",
-      "changelog": "",
-      "updatedAt": "2026-12-17T09:55:10.199Z",
-      "versions": []
-    }
+  "apps": []
+}
   ]
 }

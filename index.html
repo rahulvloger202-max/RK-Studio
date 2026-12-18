@@ -7,10 +7,14 @@
   <meta name="description" content="RKStudio — Android APKs, developer tools, GitHub releases, and Maven packages." />
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)" />
+  <meta property="og:title" content="RKStudio — Android APKs, Developer Tools & Maven Hub" />
+  <meta property="og:description" content="Download verified Android APKs, PrimX-IDE, GitHub releases, and Maven packages." />
+  <meta property="og:image" content="./assets/rkstudio-logo.jpg" />
+  <meta property="og:type" content="website" />
   <link rel="icon" type="image/jpeg" href="./assets/rkstudio-logo.jpg" />
   <link rel="apple-touch-icon" href="./assets/rkstudio-logo.jpg" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./css/fdroid.css?v=21" />
+  <link rel="stylesheet" href="./css/fdroid.css?v=22" />
 </head>
 <body>
   <div id="toastRoot" class="toast-stack" aria-live="polite"></div>
@@ -28,8 +32,9 @@
         </div>
 
         <div class="fd-top-acts">
-          <button type="button" class="fd-acc-btn" id="accountBtn" title="Developer Account" aria-label="Developer Account"></button>
+          <button type="button" class="fd-ico-btn" id="themeToggleBtn" title="Switch Theme" aria-label="Switch Theme"></button>
           <button type="button" class="fd-ico-btn" id="searchToggleBtn" title="Search" aria-label="Search"></button>
+          <button type="button" class="fd-acc-btn" id="accountBtn" title="Developer Account" aria-label="Developer Account"></button>
         </div>
       </div>
 
@@ -52,6 +57,11 @@
         <button type="button" class="fd-chip" data-cat="Termux">Termux</button>
         <button type="button" class="fd-chip" data-cat="Tools">Tools</button>
         <button type="button" class="fd-chip" data-cat="Scripts">Scripts</button>
+      </div>
+      <div class="fd-sort-row" id="storeSortStrip">
+        <button type="button" class="pick-chip active" data-sort="latest">Latest</button>
+        <button type="button" class="pick-chip" data-sort="popular">Popular</button>
+        <button type="button" class="pick-chip" data-sort="stars">Top Rated</button>
       </div>
       <div id="featuredSlot"></div>
       <div id="storeGrid" class="fd-list"></div>
@@ -195,17 +205,17 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 
-  <script src="./js/firebase-config.js?v=21"></script>
-  <script src="./js/icons.js?v=21"></script>
-  <script src="./js/ui.js?v=21"></script>
-  <script src="./js/media-tools.js?v=21"></script>
-  <script src="./js/downloader.js?v=21"></script>
-  <script src="./js/cloud-engine.js?v=21"></script>
-  <script src="./js/github-engine.js?v=21"></script>
-  <script src="./js/gh-explore.js?v=21"></script>
-  <script src="./js/maven.js?v=21"></script>
-  <script src="./js/studio-panel.js?v=21"></script>
-  <script src="./js/store.js?v=21"></script>
+  <script src="./js/firebase-config.js?v=22"></script>
+  <script src="./js/icons.js?v=22"></script>
+  <script src="./js/ui.js?v=22"></script>
+  <script src="./js/media-tools.js?v=22"></script>
+  <script src="./js/downloader.js?v=22"></script>
+  <script src="./js/cloud-engine.js?v=22"></script>
+  <script src="./js/github-engine.js?v=22"></script>
+  <script src="./js/gh-explore.js?v=22"></script>
+  <script src="./js/maven.js?v=22"></script>
+  <script src="./js/studio-panel.js?v=22"></script>
+  <script src="./js/store.js?v=22"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", function () {

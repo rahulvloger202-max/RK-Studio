@@ -283,49 +283,88 @@ window.RKStudioPanel = (function () {
   }
 
   function paintAccount(body, u, fp, ctx) {
-    body.innerHTML =
-      '<div class="sub-card">' +
-        '<div class="dl-head">' +
-          '<div><strong>' + RKUI.escapeHtml(u.name) + '</strong><div class="card-sub">' + RKUI.escapeHtml(u.email) + "</div></div>" +
-          '<span class="pill-badge ' + (u.emailVerified ? "ok" : "orange") + '">' + (u.emailVerified ? "Verified" : "Unverified") + "</span>" +
+    function draw() {
+      const cur = RKCloud.getUser() || u;
+      body.innerHTML =
+        '<div class="acc-profile-hero">' +
+          '<button type="button" class="acc-avatar-trigger" id="accAvatarBtn" aria-label="Change Avatar">' +
+            ctx.avatarHtml(cur.name, cur.avatarUrl, 74) +
+            '<span class="acc-avatar-badge">' + RKIcons.get("edit") + "</span>" +
+          "</button>" +
+          '<strong style="font-size:1.06rem;">' + RKUI.escapeHtml(cur.name) + "</strong>" +
+          '<div class="card-sub">' + RKUI.escapeHtml(cur.email) + "</div>" +
+          '<div class="badge-row" style="justify-content:center;">' +
+            '<span class="pill-badge ' + (cur.emailVerified ? "ok" : "orange") + '">' + (cur.emailVerified ? "Verified" : "Unverified") + "</span>" +
+            (cur.isAdmin ? '<span class="pill-badge cobalt">Admin</span>' : "") +
+          "</div>" +
+          '<div class="card-sub">Tap circular logo to upload photo, SVG, or Vector icon</div>' +
+          (!cur.emailVerified ? '<button type="button" class="btn btn-secondary btn-sm" id="accVerBtn">Send Verification Email</button>' : "") +
         "</div>" +
-        (!u.emailVerified ? '<button type="button" class="btn btn-secondary btn-sm" id="accVerBtn">Send Verification Email</button>' : "") +
-      "</div>" +
-      '<div class="sub-card">' +
-        '<div class="field"><label>Update Developer Name</label><input type="text" id="accNameIn" value="' + RKUI.escapeHtml(u.name) + '" /></div>' +
-        '<button type="button" class="btn btn-primary btn-sm" id="accSaveName">Save Name</button>' +
-      "</div>" +
-      (!u.isGoogleOnly ? '<button type="button" class="btn btn-secondary btn-full" id="accResetPw">Send Password Reset Email</button>' : "") +
-      '<button type="button" class="btn btn-danger btn-full" id="accSignOut">' + RKIcons.get("logout") + "<span>Sign Out</span></button>";
+        '<div class="sub-card">' +
+          '<div class="field"><label>Update Developer Name</label><input type="text" id="accNameIn" value="' + RKUI.escapeHtml(cur.name) + '" /></div>' +
+          '<button type="button" class="btn btn-primary btn-sm" id="accSaveName">Save Name</button>' +
+        "</div>" +
+        (!cur.isGoogleOnly ? '<button type="button" class="btn btn-secondary btn-full" id="accResetPw">Send Password Reset Email</button>' : "") +
+        '<button type="button" class="btn btn-danger btn-full" id="accSignOut">' + RKIcons.get("logout") + "<span>Sign Out</span></button>";
 
-    const verBtn = body.querySelector("#accVerBtn");
-    if (verBtn) verBtn.addEventListener("click", async function () {
-      try { await RKCloud.sendVerificationEmail(); RKUI.toast("Verification email sent", "ok"); }
-      catch (err) { RKUI.toast(err.message, "danger"); }
-    });
+      function openAvatarPicker() {
+        RKMedia.openIconStudio({
+          title: "Profile Avatar Studio",
+          onApply: async function (dataUrl) {
+            try {
+              await RKCloud.saveUserAvatar(dataUrl);
+              ctx.syncAccountBtn();
+              draw();
+              RKUI.toast("Profile logo updated!", "ok");
+            } catch (err) { RKUI.toast(err.message, "danger"); }
+          }
+        });
+      }
 
-    body.querySelector("#accSaveName").addEventListener("click", async function () {
-      try {
-        await RKCloud.updateDisplayName(body.querySelector("#accNameIn").value);
-        ctx.syncAccountBtn();
-        RKUI.toast("Name updated", "ok");
-      } catch (err) { RKUI.toast(err.message, "danger"); }
-    });
+      body.querySelector("#accAvatarBtn").addEventListener("click", function () {
+        if (cur.avatarUrl) {
+          ctx.openIconActionSheet("Profile Logo", openAvatarPicker, async function () {
+            await RKCloud.saveUserAvatar("");
+            ctx.syncAccountBtn();
+            draw();
+            RKUI.toast("Reset to letter logo", "warn");
+          }, "Reset to Letter Logo");
+        } else {
+          openAvatarPicker();
+        }
+      });
 
-    const rstBtn = body.querySelector("#accResetPw");
-    if (rstBtn) rstBtn.addEventListener("click", async function () {
-      try { await RKCloud.sendPasswordReset(u.email); RKUI.toast("Password reset link sent", "ok"); }
-      catch (err) { RKUI.toast(err.message, "danger"); }
-    });
+      const verBtn = body.querySelector("#accVerBtn");
+      if (verBtn) verBtn.addEventListener("click", async function () {
+        try { await RKCloud.sendVerificationEmail(); RKUI.toast("Verification email sent", "ok"); }
+        catch (err) { RKUI.toast(err.message, "danger"); }
+      });
 
-    body.querySelector("#accSignOut").addEventListener("click", async function () {
-      const ok = await ctx.confirmOverlay("Sign Out?", "Sign out from your developer account?", "Sign Out");
-      if (!ok) return;
-      await RKCloud.signOut();
-      fp.close();
-      ctx.refreshAll();
-      RKUI.toast("Signed out", "warn");
-    });
+      body.querySelector("#accSaveName").addEventListener("click", async function () {
+        try {
+          await RKCloud.updateDisplayName(body.querySelector("#accNameIn").value);
+          ctx.syncAccountBtn();
+          draw();
+          RKUI.toast("Name updated", "ok");
+        } catch (err) { RKUI.toast(err.message, "danger"); }
+      });
+
+      const rstBtn = body.querySelector("#accResetPw");
+      if (rstBtn) rstBtn.addEventListener("click", async function () {
+        try { await RKCloud.sendPasswordReset(cur.email); RKUI.toast("Password reset link sent", "ok"); }
+        catch (err) { RKUI.toast(err.message, "danger"); }
+      });
+
+      body.querySelector("#accSignOut").addEventListener("click", async function () {
+        const ok = await ctx.confirmOverlay("Sign Out?", "Sign out from your developer account?", "Sign Out");
+        if (!ok) return;
+        await RKCloud.signOut();
+        fp.close();
+        ctx.refreshAll();
+        RKUI.toast("Signed out", "warn");
+      });
+    }
+    draw();
   }
 
   function openPublishPage(ctx, editApp, forceOwnerMode) {

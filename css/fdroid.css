@@ -621,3 +621,61 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .scope-list { display: flex; flex-direction: column; gap: 8px; }
 .scope-item { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
 .scope-item input { width: 16px; height: 16px; accent-color: var(--accent); }
+
+/* Manual Theme Override Support */
+html[data-theme="dark"] {
+  --bg: #0d1117; --surface: #161c26; --surface-2: #212a38; --line: rgba(255, 255, 255, 0.08);
+  --text: #f0f4f8; --muted: #8b9bb4; --accent: #4d9cff; --accent-soft: rgba(77, 156, 255, 0.16);
+  --ok: #4ade80; --ok-soft: rgba(74, 222, 128, 0.14); --orange: #fb923c; --orange-soft: rgba(251, 146, 60, 0.16);
+  --danger: #f87171; --danger-soft: rgba(248, 113, 113, 0.15);
+}
+html[data-theme="light"] {
+  --bg: #ffffff; --surface: #f4f6fa; --surface-2: #e9eef6; --line: #e5e9f0;
+  --text: #0f172a; --muted: #5b687d; --accent: #1a73e8; --accent-soft: #e8f1fe;
+  --ok: #15803d; --ok-soft: #dcfce7; --orange: #ea580c; --orange-soft: #ffedd5;
+  --danger: #dc2626; --danger-soft: #fee2e2;
+}
+
+/* Circular Colorful Profile Avatar */
+.fd-acc-btn.avatar-only {
+  width: 38px; height: 38px; padding: 0; border: none; background: transparent;
+  border-radius: 50%; display: grid; place-items: center; max-width: none;
+}
+.rk-avatar {
+  border-radius: 50%; overflow: hidden; display: grid; place-items: center; flex-shrink: 0;
+  font-weight: 900; color: #ffffff; letter-spacing: -0.02em; user-select: none;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18), inset 0 0 0 1.5px rgba(255, 255, 255, 0.28);
+}
+.rk-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.acc-profile-hero {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 16px 12px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); text-align: center;
+}
+.acc-avatar-trigger {
+  position: relative; border: none; background: transparent; padding: 0; cursor: pointer; border-radius: 50%;
+}
+.acc-avatar-badge {
+  position: absolute; right: -2px; bottom: -2px; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--accent); color: #ffffff; border: 2px solid var(--bg); display: grid; place-items: center;
+}
+.acc-avatar-badge svg { width: 12px; height: 12px; }
+
+/* Sort Bar, Author Chip & Live Reviews */
+.fd-sort-row { display: flex; gap: 6px; padding: 0 0 10px; }
+.author-pill {
+  border: none; background: transparent; padding: 0; color: var(--accent);
+  font-size: 0.78rem; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+}
+.rev-card {
+  padding: 10px 12px; border-radius: 12px; background: var(--surface);
+  border: 1px solid var(--line); display: flex; flex-direction: column; gap: 5px;
+}
+.rev-top { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+.rev-stars { color: var(--orange); font-size: 0.8rem; letter-spacing: 1px; }
+.star-picker { display: flex; gap: 4px; }
+.star-pick-btn {
+  width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line);
+  background: var(--bg); color: var(--muted); display: grid; place-items: center; cursor: pointer;
+}
+.star-pick-btn.on { color: var(--orange); border-color: var(--orange); background: var(--orange-soft); }
+.star-pick-btn svg { width: 14px; height: 14px; }

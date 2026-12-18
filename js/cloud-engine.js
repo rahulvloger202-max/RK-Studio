@@ -6,6 +6,9 @@ window.RKCloud = (function () {
   const ADMIN_EMAIL = String(CFG.adminEmail || "r45774092@gmail.com").toLowerCase().trim();
   const MAX_CLOUD_BYTES = 100 * 1024 * 1024;
   const STARS_KEY = "rk_stars_v2";
+  const AVATAR_KEY = "rk_user_avatar_v1";
+  let userAvatarCache = {};
+  try { userAvatarCache = JSON.parse(localStorage.getItem(AVATAR_KEY) || "{}"); } catch (e) {}
 
   let ready = false;
   let auth = null;
@@ -25,9 +28,74 @@ window.RKCloud = (function () {
       email: fbUser.email || "",
       name: fbUser.displayName || (fbUser.email ? fbUser.email.split("@")[0] : "Developer"),
       emailVerified: Boolean(fbUser.emailVerified),
+      avatarUrl: String(userAvatarCache[fbUser.uid] || fbUser.photoURL || ""),
       isGoogleOnly: providers.indexOf("google.com") !== -1 && providers.indexOf("password") === -1,
       isAdmin: isAdminEmail(fbUser.email)
     };
+  }
+
+  async function hydrateUserProfile(fbUser) {
+    if (!fbUser || !db) return;
+    try {
+      const snap = await db.collection("users").doc(fbUser.uid).get();
+      if (snap.exists) {
+        const d = snap.data() || {};
+        if (typeof d.avatarUrl === "string") {
+          userAvatarCache[fbUser.uid] = d.avatarUrl;
+          try { localStorage.setItem(AVATAR_KEY, JSON.stringify(userAvatarCache)); } catch (e) {}
+          if (currentUser && currentUser.uid === fbUser.uid) {
+            currentUser.avatarUrl = d.avatarUrl || fbUser.photoURL || "";
+            notify();
+          }
+        }
+      }
+    } catch (e) {}
+  }
+
+  async function saveUserAvatar(avatarDataUrl) {
+    if (!isReady() || !auth.currentUser) throw new Error("Sign in first.");
+    const uid = auth.currentUser.uid;
+    const clean = String(avatarDataUrl || "").trim();
+    userAvatarCache[uid] = clean;
+    try { localStorage.setItem(AVATAR_KEY, JSON.stringify(userAvatarCache)); } catch (e) {}
+    if (currentUser && currentUser.uid === uid) {
+      currentUser.avatarUrl = clean || auth.currentUser.photoURL || "";
+      notify();
+    }
+    try {
+      await db.collection("users").doc(uid).set({
+        avatarUrl: clean,
+        name: currentUser ? currentUser.name : "",
+        updatedAt: Date.now()
+      }, { merge: true });
+    } catch (e) {}
+    return clean;
+  }
+
+  async function fetchAppReviews(cloudId) {
+    if (!isReady() || !cloudId) return [];
+    try {
+      const snap = await db.collection("apps").doc(cloudId).collection("reviews").orderBy("createdAt", "desc").limit(20).get();
+      const out = [];
+      snap.forEach(function (doc) { out.push(Object.assign({ id: doc.id }, doc.data())); });
+      return out;
+    } catch (e) { return []; }
+  }
+
+  async function postAppReview(cloudId, rating, text) {
+    if (!isReady() || !currentUser) throw new Error("Sign in to post a review.");
+    const clean = String(text || "").trim().slice(0, 400);
+    if (!clean) throw new Error("Write a short review first.");
+    const entry = {
+      uid: currentUser.uid,
+      authorName: currentUser.name,
+      avatarUrl: currentUser.avatarUrl || "",
+      rating: Math.max(1, Math.min(5, Number(rating || 5))),
+      text: clean,
+      createdAt: Date.now()
+    };
+    await db.collection("apps").doc(cloudId).collection("reviews").add(entry);
+    return entry;
   }
 
   function notify() {
@@ -48,6 +116,7 @@ window.RKCloud = (function () {
       auth.onAuthStateChanged(function (fbUser) {
         currentUser = mapUser(fbUser);
         notify();
+        if (fbUser) hydrateUserProfile(fbUser);
       });
       return true;
     } catch (e) {
@@ -440,6 +509,9 @@ window.RKCloud = (function () {
     listCloudTokens: listCloudTokens,
     createCloudToken: createCloudToken,
     revokeCloudToken: revokeCloudToken,
-    verifyPatOnServer: verifyPatOnServer
+    verifyPatOnServer: verifyPatOnServer,
+    saveUserAvatar: saveUserAvatar,
+    fetchAppReviews: fetchAppReviews,
+    postAppReview: postAppReview
   };
 })();
