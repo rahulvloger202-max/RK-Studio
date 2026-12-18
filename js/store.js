@@ -290,8 +290,17 @@
     badge.classList.toggle("hidden", pending <= 0);
   }
 
+  function isAdminUser() {
+    const u = RKCloud.getUser();
+    return Boolean(u && u.isAdmin);
+  }
+
+  function isOwnerActive() {
+    return RKGithub.loadConfig().connected || isAdminUser();
+  }
+
   function syncOwnerUi() {
-    const unlocked = RKGithub.loadConfig().connected;
+    const unlocked = isOwnerActive();
     document.querySelectorAll(".owner-only").forEach(function (el) { el.classList.toggle("hidden", !unlocked); });
     const pill = document.getElementById("ownerModePill");
     if (pill) pill.classList.toggle("hidden", !unlocked);
@@ -352,7 +361,7 @@
   function renderStore() {
     const heroSlot = document.getElementById("featuredSlot");
     const grid = document.getElementById("storeGrid");
-    const isOwner = RKGithub.loadConfig().connected;
+    const isOwner = isOwnerActive();
     const q = state.search.trim().toLowerCase();
 
     const list = state.apps.filter(function (a) {
@@ -633,7 +642,7 @@
     form.className = "form-stack";
     form.innerHTML =
       '<div class="field"><label>GitHub PAT Token</label><input type="password" id="ghPatIn" required value="' + RKUI.escapeHtml(cfg.token) + '" placeholder="ghp_..." /></div>' +
-      '<div class="field"><label>GitHub Repo Name</label><input type="text" id="ghRepoIn" required value="' + RKUI.escapeHtml(cfg.connected ? cfg.repo : "") + '" placeholder="RK-Studio" /></div>' +
+      '<div class="field"><label>GitHub Repo Name (Auto)</label><input type="text" id="ghRepoIn" required value="' + RKUI.escapeHtml(cfg.repo || RKGithub.DEFAULT_REPO) + '" placeholder="RK-Studio" /></div>' +
       '<button type="submit" class="btn btn-primary btn-full" id="ghConnectBtn">Unlock Owner Mode</button>' +
       (cfg.connected ? '<button type="button" class="btn btn-danger btn-full" id="ghClearBtn">Lock Owner Mode</button>' : "");
 
@@ -672,7 +681,7 @@
   }
 
   async function openModerationPage() {
-    if (!RKGithub.loadConfig().connected) { openOwnerUnlockModal(); return; }
+    if (!isOwnerActive()) { openOwnerUnlockModal(); return; }
     const fp = openFullPage({ title: "Pending & Queue", hideFooter: true });
 
     async function paint() {
@@ -747,7 +756,7 @@
   }
 
   function openManagePublishedPage() {
-    if (!RKGithub.loadConfig().connected) { openOwnerUnlockModal(); return; }
+    if (!isOwnerActive()) { openOwnerUnlockModal(); return; }
     const fp = openFullPage({ title: "Manage All (" + state.apps.length + ")", hideFooter: true });
 
     function paint() {
@@ -871,6 +880,11 @@
         await RKCloud.deleteCloudApp(app.cloudId);
         state.cloudApps = state.cloudApps.filter(function (x) { return x.cloudId !== app.cloudId; });
       } else {
+        if (!RKGithub.loadConfig().connected) {
+          openOwnerUnlockModal();
+          RKUI.toast("GitHub file delete karne ke liye PAT connect karo", "warn");
+          return false;
+        }
         const catalog = await RKGithub.readCatalogFromGitHub();
         const apps = (Array.isArray(catalog.apps) ? catalog.apps : []).filter(function (x) {
           return x.id !== id && (!app.downloadUrl || x.downloadUrl !== app.downloadUrl);
@@ -953,6 +967,7 @@
     RKCloud.init();
     RKCloud.onAuthChange(function () {
       syncAccountBtn();
+      syncOwnerUi();
       syncAll();
     });
 

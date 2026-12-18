@@ -209,11 +209,15 @@ window.RKGithub = (function () {
     if (res.status === 404) return { updatedAt: new Date().toISOString(), apps: [] };
     if (!res.ok) throw new Error("Catalog read failed (" + res.status + ").");
     const json = await res.json();
-    const parsed = JSON.parse(base64ToText(json.content || ""));
-    return {
-      updatedAt: parsed.updatedAt || "",
-      apps: Array.isArray(parsed.apps) ? parsed.apps : []
-    };
+    try {
+      const parsed = JSON.parse(base64ToText(json.content || ""));
+      return {
+        updatedAt: parsed.updatedAt || "",
+        apps: Array.isArray(parsed.apps) ? parsed.apps : []
+      };
+    } catch (e) {
+      return { updatedAt: "", apps: [] };
+    }
   }
 
   async function saveCatalogToGitHub(catalogObj, message) {
