@@ -5,7 +5,7 @@ FILE="$1"
 APP_NAME="$2"
 APP_VER="${3:-v1.0}"
 APP_CAT="${4:-APKs}"
-TAG="rk-uploads"
+TAG="rk-uploads-v6.1"
 
 if [ -z "$FILE" ] || [ ! -f "$FILE" ]; then
   echo "Usage: bash rk-upload.sh /path/to/file.apk [AppName] [Version] [Category]"
