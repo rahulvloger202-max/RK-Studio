@@ -1,22 +1,22 @@
-const CACHE_NAME = "rk-hub-v23";
+const CACHE_NAME = "rk-hub-v24";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
   "./manifest.json",
   "./assets/rkstudio-logo.jpg",
   "./assets/logo.svg",
-  "./css/fdroid.css?v=23",
-  "./js/firebase-config.js?v=23",
-  "./js/icons.js?v=23",
-  "./js/ui.js?v=23",
-  "./js/media-tools.js?v=23",
-  "./js/downloader.js?v=23",
-  "./js/cloud-engine.js?v=23",
-  "./js/github-engine.js?v=23",
-  "./js/gh-explore.js?v=23",
-  "./js/maven.js?v=23",
-  "./js/studio-panel.js?v=23",
-  "./js/store.js?v=23"
+  "./css/fdroid.css?v=24",
+  "./js/firebase-config.js?v=24",
+  "./js/icons.js?v=24",
+  "./js/ui.js?v=24",
+  "./js/media-tools.js?v=24",
+  "./js/downloader.js?v=24",
+  "./js/cloud-engine.js?v=24",
+  "./js/github-engine.js?v=24",
+  "./js/gh-explore.js?v=24",
+  "./js/maven.js?v=24",
+  "./js/studio-panel.js?v=24",
+  "./js/store.js?v=24"
 ];
 
 self.addEventListener("install", (ev) => {

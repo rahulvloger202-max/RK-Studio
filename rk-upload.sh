@@ -45,23 +45,27 @@ case "$EXT_LOWER" in
   sh)  FILE_TYPE="SCRIPT" ;;
 esac
 
-echo "[1/4] Checking GitHub Release bucket ($OWNER/$REPO -> $TAG)..."
-REL_JSON="$(curl -sS -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$OWNER/$REPO/releases/tags/$TAG")"
-REL_ID="$(printf "%s" "$REL_JSON" | sed -n 's/.*"id":[[:space:]]*\([0-9]*\).*/\1/p' | head -n 1)"
-
-if [ -z "$REL_ID" ]; then
-  REL_JSON="$(curl -sS -X POST -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
-    -d "{\"tag_name\":\"$TAG\",\"name\":\"RK Hub Direct Uploads\",\"body\":\"Direct APK & tool releases\"}" \
-    "https://api.github.com/repos/$OWNER/$REPO/releases")"
-  REL_ID="$(printf "%s" "$REL_JSON" | sed -n 's/.*"id":[[:space:]]*\([0-9]*\).*/\1/p' | head -n 1)"
-fi
-
-if [ -z "$REL_ID" ]; then
-  echo "Error: Release bucket create nahi ho saka. Token 'repo' scope check karo."
+if [ "$EXT_LOWER" = "idsig" ]; then
+  echo "Error: .idsig signature file nahi, asli .apk file do."
   exit 1
 fi
 
-echo "[2/4] Uploading $RAW_NAME ($SIZE_MB) to GitHub Releases..."
+DRAFT_TAG="rk-rel-$(date +%s)"
+echo "[1/4] Creating Draft Release ($OWNER/$REPO -> $DRAFT_TAG)..."
+REL_JSON="$(curl -sS -X POST \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Accept: application/vnd.github+json" \
+  -d "{\"tag_name\":\"$DRAFT_TAG\",\"name\":\"$APP_NAME $APP_VER\",\"draft\":true,\"body\":\"Direct RKStudio upload ($SIZE_MB)\"}" \
+  "https://api.github.com/repos/$OWNER/$REPO/releases")"
+REL_ID="$(printf "%s" "$REL_JSON" | sed -n 's/.*"id":[[:space:]]*\([0-9]*\).*/\1/p' | head -n 1)"
+
+if [ -z "$REL_ID" ]; then
+  echo "Error: Draft release nahi ban saka. Token 'repo' scope check karo."
+  echo "$REL_JSON"
+  exit 1
+fi
+
+echo "[2/4] Uploading $RAW_NAME ($SIZE_MB) to Draft Release..."
 UP_JSON="$(curl --progress-bar -X POST \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/octet-stream" \
@@ -70,20 +74,34 @@ UP_JSON="$(curl --progress-bar -X POST \
 
 DL_URL="$(printf "%s" "$UP_JSON" | sed -n 's/.*"browser_download_url":[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)"
 if [ -z "$DL_URL" ]; then
-  echo "Upload failed:"
+  echo "Upload failed (deleting empty draft):"
   echo "$UP_JSON"
+  curl -sS -X DELETE -H "Authorization: Bearer $TOKEN" \
+    "https://api.github.com/repos/$OWNER/$REPO/releases/$REL_ID" >/dev/null || true
   exit 1
 fi
 
+echo "[2.5/4] Publishing Release $DRAFT_TAG..."
+PUB_JSON="$(curl -sS -X PATCH \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Accept: application/vnd.github+json" \
+  -d '{"draft":false}' \
+  "https://api.github.com/repos/$OWNER/$REPO/releases/$REL_ID")"
+PUB_URL="$(printf "%s" "$PUB_JSON" | sed -n 's/.*"browser_download_url":[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)"
+[ -n "$PUB_URL" ] && DL_URL="$PUB_URL"
+
 CATALOG="$SCRIPT_DIR/data/catalog.json"
 if [ -f "$CATALOG" ] && command -v python3 >/dev/null 2>&1; then
-  echo "[3/4] Updating data/catalog.json..."
+  echo "[3/4] Updating data/catalog.json (python3)..."
   python3 - "$CATALOG" "$APP_NAME" "$APP_VER" "$APP_CAT" "$FILE_TYPE" "$SIZE_MB" "$SHA256" "$DL_URL" <<'PY'
 import json, re, sys, datetime
 path, name, ver, cat, ftype, size, sha, url = sys.argv[1:9]
 now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-with open(path, "r", encoding="utf-8") as f:
-    data = json.load(f)
+try:
+    with open(path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+except Exception:
+    data = {"updatedAt": now, "apps": []}
 apps = data.get("apps", [])
 slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "tool"
 idx = next((i for i, a in enumerate(apps) if a.get("id") == slug or a.get("name", "").lower() == name.lower()), -1)
@@ -98,12 +116,14 @@ entry = {
     "category": cat,
     "fileType": ftype,
     "size": size,
-    "featured": bool(prev.get("featured", False)) if prev else False,
-    "iconUrl": prev.get("iconUrl", "") if prev else "",
+    "featured": bool(prev.get("featured", False)) if prev else (slug == "primx-ide"),
+    "isOfficial": True,
+    "iconUrl": prev.get("iconUrl", "") if prev else ("builtin:primx" if slug == "primx-ide" else ""),
+    "screenshots": prev.get("screenshots", []) if prev else [],
     "sha256": sha,
     "downloadUrl": url,
-    "githubRepo": prev.get("githubRepo", "") if prev else "",
-    "description": prev.get("description", f"{name} ({ftype}) hosted directly on GitHub Releases.") if prev else f"{name} ({ftype}) hosted directly on GitHub Releases.",
+    "githubRepo": prev.get("githubRepo", f"{OWNER}/{REPO}") if prev else "",
+    "description": prev.get("description", f"{name} ({ftype}) hosted on RKStudio.") if prev else f"{name} ({ftype}) hosted on RKStudio.",
     "changelog": f"Uploaded {ver} ({size}) via rk-upload.sh",
     "updatedAt": now,
     "versions": versions
@@ -118,11 +138,47 @@ with open(path, "w", encoding="utf-8") as f:
     json.dump(data, f, indent=2)
     f.write("\n")
 PY
-  echo "[4/4] Pushing updated catalog.json to GitHub..."
-  git -C "$SCRIPT_DIR" add data/catalog.json && git -C "$SCRIPT_DIR" commit -m "Release $APP_NAME $APP_VER" && git -C "$SCRIPT_DIR" push || echo "Note: Manual git push kar lo."
 else
-  echo "[3/4] python3 ya data/catalog.json nahi mila — Direct URL niche se website Admin mein paste karo."
+  echo "[3/4] Writing data/catalog.json (bash mode)..."
+  NOW_UTC="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  SLUG="$(printf "%s" "$APP_NAME" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-|-$//g')"
+  [ -z "$SLUG" ] && SLUG="tool"
+  ICON_VAL=""
+  FEAT_VAL="false"
+  if [ "$SLUG" = "primx-ide" ]; then ICON_VAL="builtin:primx"; FEAT_VAL="true"; fi
+  cat <<EOF > "$CATALOG"
+{
+  "updatedAt": "$NOW_UTC",
+  "apps": [
+    {
+      "id": "$SLUG",
+      "name": "$APP_NAME",
+      "version": "$APP_VER",
+      "category": "$APP_CAT",
+      "fileType": "$FILE_TYPE",
+      "size": "$SIZE_MB",
+      "featured": $FEAT_VAL,
+      "isOfficial": true,
+      "iconUrl": "$ICON_VAL",
+      "screenshots": [],
+      "sha256": "$SHA256",
+      "downloadUrl": "$DL_URL",
+      "githubRepo": "$OWNER/$REPO",
+      "description": "$APP_NAME ($FILE_TYPE) official release on RKStudio.",
+      "changelog": "Published $APP_VER ($SIZE_MB)",
+      "updatedAt": "$NOW_UTC",
+      "versions": []
+    }
+  ]
+}
+EOF
 fi
+
+echo "[4/4] Syncing & pushing data/catalog.json..."
+git -C "$SCRIPT_DIR" add data/catalog.json && \
+  git -C "$SCRIPT_DIR" commit -m "Release $APP_NAME $APP_VER" && \
+  (git -C "$SCRIPT_DIR" push origin main || (git -C "$SCRIPT_DIR" pull --no-rebase --no-edit -X ours origin main && git -C "$SCRIPT_DIR" push origin main)) || \
+  echo "Note: Manual git push kar lo."
 
 echo ""
 echo "========================================="

@@ -366,6 +366,8 @@ window.RKCloud = (function () {
 
   async function uploadViaMasterApi(file, onProgress, abortCtrl) {
     if (!file) throw new Error("Select a file first.");
+    if (/\.idsig$/i.test(file.name || "")) throw new Error("Signature (.idsig) file nahi, asli .apk chuno.");
+    if (file.size < 16) throw new Error("Empty ya corrupt file upload nahi ho sakti.");
     if (file.size > MAX_CLOUD_BYTES) throw new Error("File exceeds 100 MB limit.");
     const token = await getIdToken();
     if (!token) throw new Error("Sign in first to upload.");
@@ -418,6 +420,14 @@ window.RKCloud = (function () {
     });
   }
 
+  let lastWarmPing = 0;
+  function warmUpMasterApi() {
+    const now = Date.now();
+    if (now - lastWarmPing < 240000) return;
+    lastWarmPing = now;
+    fetch(MASTER_API + "/api/v1/health", { mode: "cors", cache: "no-store" }).catch(function () {});
+  }
+
   async function checkMasterHealth() {
     const t0 = Date.now();
     const res = await fetch(MASTER_API + "/api/v1/health");
@@ -425,6 +435,37 @@ window.RKCloud = (function () {
     const data = await res.json().catch(function () { return {}; });
     if (!res.ok || !data.ok) throw new Error("API status " + res.status);
     return Object.assign({ latencyMs: ms }, data);
+  }
+
+  async function submitAppReport(app, reason, details) {
+    if (!isReady() || !currentUser) throw new Error("Sign in to report an issue.");
+    const entry = {
+      appId: String(app.id || ""),
+      cloudId: String(app.cloudId || ""),
+      appName: String(app.name || "App"),
+      reason: String(reason || "Broken Link"),
+      details: String(details || "").trim().slice(0, 400),
+      reporterUid: currentUser.uid,
+      reporterName: currentUser.name,
+      createdAt: Date.now()
+    };
+    await db.collection("reports").add(entry);
+    return entry;
+  }
+
+  async function fetchAppReports() {
+    if (!isReady() || !currentUser || !currentUser.isAdmin) return [];
+    try {
+      const snap = await db.collection("reports").orderBy("createdAt", "desc").limit(30).get();
+      const out = [];
+      snap.forEach(function (doc) { out.push(Object.assign({ id: doc.id }, doc.data())); });
+      return out;
+    } catch (e) { return []; }
+  }
+
+  async function resolveAppReport(reportId) {
+    if (!isReady() || !currentUser || !currentUser.isAdmin) throw new Error("Admin required.");
+    await db.collection("reports").doc(reportId).delete();
   }
 
   function randomHex(len) {
@@ -509,9 +550,13 @@ window.RKCloud = (function () {
     listCloudTokens: listCloudTokens,
     createCloudToken: createCloudToken,
     revokeCloudToken: revokeCloudToken,
+    warmUpMasterApi: warmUpMasterApi,
     verifyPatOnServer: verifyPatOnServer,
     saveUserAvatar: saveUserAvatar,
     fetchAppReviews: fetchAppReviews,
-    postAppReview: postAppReview
+    postAppReview: postAppReview,
+    submitAppReport: submitAppReport,
+    fetchAppReports: fetchAppReports,
+    resolveAppReport: resolveAppReport
   };
 })();

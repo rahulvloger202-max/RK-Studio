@@ -163,7 +163,7 @@ window.RKStudioPanel = (function () {
         const badge = a.status === "pending"
           ? '<span class="pill-badge orange">Pending</span>'
           : '<span class="pill-badge ok">Live</span>';
-        const meta = ctx.formatMetaLine([a.version, a.fileType, a.size]);
+        const meta = ctx.formatMetaLine([a.version, a.fileType, a.size, (a.downloads || 0) + " installs", a.stars ? (a.stars + "★") : ""]);
         return (
           '<div class="update-row">' +
             '<div class="fd-app-ico" style="width:42px;height:42px;">' + ctx.iconHtml(a) + "</div>" +
@@ -375,10 +375,11 @@ window.RKStudioPanel = (function () {
 
     let target = "cloud";
     if (isEdit) target = a.source === "cloud" ? "cloud" : "github";
-    else if (forceOwnerMode && ownerUnlocked) target = "github";
     else if (cloudUser) target = "cloud";
+    else if (forceOwnerMode && ownerUnlocked) target = "github";
     else if (ownerUnlocked) target = "github";
     else { openAuthModal(ctx); return; }
+    if (target === "cloud") RKCloud.warmUpMasterApi();
 
     if (target === "github" && !ownerUnlocked) { ctx.openOwnerUnlock(); return; }
     if (target === "cloud" && !cloudUser) { openAuthModal(ctx); return; }
@@ -636,6 +637,8 @@ window.RKStudioPanel = (function () {
       const f = ev.target.files && ev.target.files[0];
       ev.target.value = "";
       if (!f) return;
+      if (/\.idsig$/i.test(f.name || "")) { RKUI.toast("Signature (.idsig) nahi, asli .apk file chuno!", "danger"); return; }
+      if (f.size < 16) { RKUI.toast("Empty file upload nahi ho sakti", "danger"); return; }
       if (!nameIn.value.trim()) nameIn.value = f.name.replace(/\.[^.]+$/, "");
       root.querySelector("#pubSize").value = RKUI.formatBytes(f.size);
       if (/\.apk$/i.test(f.name)) selType = "APK";
