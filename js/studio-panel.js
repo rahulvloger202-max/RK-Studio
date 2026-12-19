@@ -160,20 +160,22 @@ window.RKStudioPanel = (function () {
     body.innerHTML =
       '<button type="button" class="btn btn-primary btn-full btn-publish-ready" id="devNewPubBtn">' + RKIcons.get("upload") + "<span>Publish New APK / Tool</span></button>" +
       (mine.length ? mine.map(function (a) {
-        const badge = a.status === "pending"
-          ? '<span class="pill-badge orange">Pending</span>'
-          : '<span class="pill-badge ok">Live</span>';
+        const badge = a.status === "rejected"
+          ? '<span class="pill-badge danger">Rejected</span>'
+          : (a.status === "pending" ? '<span class="pill-badge orange">In Review</span>' : '<span class="pill-badge ok">Live</span>');
+        const trkBadge = a.track === "beta" ? ' <span class="pill-badge cobalt">Beta</span>' : "";
         const meta = ctx.formatMetaLine([a.version, a.fileType, a.size, (a.downloads || 0) + " installs", a.stars ? (a.stars + "★") : ""]);
         return (
           '<div class="update-row">' +
             '<div class="fd-app-ico" style="width:42px;height:42px;">' + ctx.iconHtml(a) + "</div>" +
             '<div style="min-width:0;flex:1;">' +
-              '<div class="fd-row-title">' + RKUI.escapeHtml(a.name) + " " + badge + "</div>" +
+              '<div class="fd-row-title">' + RKUI.escapeHtml(a.name) + " " + badge + trkBadge + "</div>" +
               '<div class="card-sub">' + RKUI.escapeHtml(meta || a.category) + "</div>" +
+              (a.status === "rejected" && a.rejectReason ? '<div class="card-sub" style="color:var(--danger);font-weight:700;">Reason: ' + RKUI.escapeHtml(a.rejectReason) + "</div>" : "") +
             "</div>" +
             '<div class="fd-row-act">' +
-              '<button type="button" class="fd-mini-ico" data-my-ed="' + RKUI.escapeHtml(a.id) + '">' + RKIcons.get("edit") + "</button>" +
-              '<button type="button" class="fd-mini-ico danger" data-my-del="' + RKUI.escapeHtml(a.id) + '">' + RKIcons.get("trash") + "</button>" +
+              '<button type="button" class="fd-mini-ico" data-my-ed="' + RKUI.escapeHtml(a.id) + '" title="Edit / Push Update">' + RKIcons.get("edit") + "</button>" +
+              '<button type="button" class="fd-mini-ico danger" data-my-del="' + RKUI.escapeHtml(a.id) + '" title="Delete">' + RKIcons.get("trash") + "</button>" +
             "</div>" +
           "</div>"
         );
@@ -388,6 +390,7 @@ window.RKStudioPanel = (function () {
     let sha256 = a.sha256 || "";
     let selCat = a.category || "APKs";
     let selType = a.fileType || "APK";
+    let selTrack = a.track || "production";
     let isFeatured = Boolean(a.featured);
     let screenshots = Array.isArray(a.screenshots) ? a.screenshots.slice() : [];
     let fileUploading = false;
@@ -431,6 +434,10 @@ window.RKStudioPanel = (function () {
       "</div></div>" +
       '<div class="field"><label>File Type</label><div class="pill-picker" id="pubTypePick">' +
         TYPES.map(function (t) { return '<button type="button" class="pick-chip' + (t === selType ? " active" : "") + '" data-v="' + t + '">' + t + "</button>"; }).join("") +
+      "</div></div>" +
+      '<div class="field"><label>Release Track</label><div class="pill-picker" id="pubTrackPick">' +
+        '<button type="button" class="pick-chip' + (selTrack === "production" ? " active" : "") + '" data-v="production">Production</button>' +
+        '<button type="button" class="pick-chip' + (selTrack === "beta" ? " active" : "") + '" data-v="beta">Beta</button>' +
       "</div></div>" +
       '<div class="form-grid-2">' +
         '<div class="field"><label>Size (Optional)</label><input type="text" id="pubSize" value="' + RKUI.escapeHtml(a.size || "") + '" placeholder="Auto" /></div>' +
@@ -528,6 +535,12 @@ window.RKStudioPanel = (function () {
       b.addEventListener("click", function () {
         selType = b.getAttribute("data-v");
         root.querySelectorAll("#pubTypePick .pick-chip").forEach(function (c) { c.classList.toggle("active", c === b); });
+      });
+    });
+    root.querySelectorAll("#pubTrackPick .pick-chip").forEach(function (b) {
+      b.addEventListener("click", function () {
+        selTrack = b.getAttribute("data-v");
+        root.querySelectorAll("#pubTrackPick .pick-chip").forEach(function (c) { c.classList.toggle("active", c === b); });
       });
     });
 
@@ -639,6 +652,13 @@ window.RKStudioPanel = (function () {
       if (!f) return;
       if (/\.idsig$/i.test(f.name || "")) { RKUI.toast("Signature (.idsig) nahi, asli .apk file chuno!", "danger"); return; }
       if (f.size < 16) { RKUI.toast("Empty file upload nahi ho sakti", "danger"); return; }
+      if (/\.(apk|zip|jar|aar)$/i.test(f.name || "")) {
+        try {
+          const head = new Uint8Array(await f.slice(0, 4).arrayBuffer());
+          const isZip = head[0] === 0x50 && head[1] === 0x4B && (head[2] === 0x03 || head[2] === 0x05 || head[2] === 0x07);
+          if (!isZip) { RKUI.toast("Invalid APK/ZIP header — asli build file chuno!", "danger"); return; }
+        } catch (e) {}
+      }
       if (!nameIn.value.trim()) nameIn.value = f.name.replace(/\.[^.]+$/, "");
       root.querySelector("#pubSize").value = RKUI.formatBytes(f.size);
       if (/\.apk$/i.test(f.name)) selType = "APK";
@@ -737,6 +757,8 @@ window.RKStudioPanel = (function () {
           version: newVer,
           category: selCat,
           fileType: selType,
+          track: selTrack,
+          resubmit: a.status === "rejected",
           size: root.querySelector("#pubSize").value.trim(),
           featured: isFeatured,
           isOfficial: target === "github",

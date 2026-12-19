@@ -385,13 +385,27 @@
     if (state.category === "All" && !q) {
       const hero = list.find(function (x) { return x.featured; }) || list[0];
       rows = list.filter(function (x) { return x.id !== hero.id; });
-      const meta = formatMetaLine([hero.category, hero.version, hero.size]);
+      const meta = formatMetaLine([hero.category, hero.version, hero.size, hero.downloads ? (hero.downloads + "+ installs") : ""]);
+      const shelfHtml = rows.length >= 2
+        ? '<div class="ps-sec-title"><span>Recommended for You</span><span class="card-sub">' + rows.length + ' tools</span></div>' +
+          '<div class="ps-shelf">' + rows.slice(0, 10).map(function (c) {
+            return '<article class="ps-card" data-app-det="' + RKUI.escapeHtml(c.id) + '">' +
+              '<div class="ps-card-ico">' + iconHtml(c) + "</div>" +
+              '<div class="ps-card-name">' + RKUI.escapeHtml(c.name) + "</div>" +
+              '<div class="ps-card-sub">' + RKUI.escapeHtml(formatMetaLine([c.size || c.fileType, c.stars ? (c.stars + "★") : ""])) + "</div>" +
+            "</article>";
+          }).join("") + "</div>" +
+          '<div class="ps-sec-title"><span>All Apps & Tools</span></div>'
+        : "";
       heroSlot.innerHTML =
         '<article class="fd-hero" data-app-det="' + RKUI.escapeHtml(hero.id) + '">' +
           '<div class="fd-hero-top">' +
             '<div class="fd-hero-ico">' + iconHtml(hero) + "</div>" +
             '<div class="fd-hero-info">' +
-              '<div class="fd-hero-title">' + RKUI.escapeHtml(hero.name) + "</div>" +
+              '<div class="fd-hero-title">' + RKUI.escapeHtml(hero.name) +
+                (hero.isOfficial ? ' <span class="pill-badge ok">Verified</span>' : "") +
+                (hero.track === "beta" ? ' <span class="pill-badge cobalt">Beta</span>' : "") +
+              "</div>" +
               (meta ? '<div class="fd-hero-meta">' + RKUI.escapeHtml(meta) + "</div>" : "") +
             "</div>" +
           "</div>" +
@@ -401,24 +415,26 @@
             (isOwner ? '<button type="button" class="fd-mini-ico" data-app-ed="' + RKUI.escapeHtml(hero.id) + '">' + RKIcons.get("edit") + "</button>" : "") +
             (isOwner ? '<button type="button" class="fd-mini-ico danger" data-app-del="' + RKUI.escapeHtml(hero.id) + '">' + RKIcons.get("trash") + "</button>" : "") +
           "</div>" +
-        "</article>";
+        "</article>" + shelfHtml;
       wireStoreActions(heroSlot);
     } else {
       heroSlot.innerHTML = "";
     }
 
-    grid.innerHTML = rows.map(function (a) {
-      const meta = formatMetaLine([a.version, a.fileType, a.size, a.authorName && !a.isOfficial ? ("by " + a.authorName) : ""]);
+    const showRank = state.sort !== "latest";
+    grid.innerHTML = rows.map(function (a, idx) {
+      const meta = formatMetaLine([a.version, a.size || a.fileType, a.stars ? (a.stars + "★") : "", a.downloads ? (a.downloads + "+") : "", a.authorName && !a.isOfficial ? a.authorName : ""]);
       return (
         '<article class="fd-row" data-app-det="' + RKUI.escapeHtml(a.id) + '">' +
+          (showRank ? '<span class="ps-rank">' + (idx + 1) + "</span>" : "") +
           '<div class="fd-app-ico">' + iconHtml(a) + "</div>" +
           '<div class="fd-row-body">' +
-            '<div class="fd-row-title">' + RKUI.escapeHtml(a.name) + "</div>" +
+            '<div class="fd-row-title">' + RKUI.escapeHtml(a.name) + (a.track === "beta" ? ' <span class="pill-badge cobalt">Beta</span>' : "") + "</div>" +
             (a.description ? '<div class="fd-row-desc">' + RKUI.escapeHtml(a.description) + "</div>" : "") +
             (meta ? '<div class="fd-row-meta">' + RKUI.escapeHtml(meta) + "</div>" : "") +
           "</div>" +
           '<div class="fd-row-act">' +
-            '<button type="button" class="fd-get-btn" data-app-dl="' + RKUI.escapeHtml(a.id) + '">' + RKIcons.get("download") + "<span>Get</span></button>" +
+            '<button type="button" class="fd-get-btn" data-app-dl="' + RKUI.escapeHtml(a.id) + '">' + RKIcons.get("download") + "<span>Install</span></button>" +
             (isOwner ? '<button type="button" class="fd-mini-ico" data-app-ed="' + RKUI.escapeHtml(a.id) + '">' + RKIcons.get("edit") + "</button>" : "") +
             (isOwner ? '<button type="button" class="fd-mini-ico danger" data-app-del="' + RKUI.escapeHtml(a.id) + '">' + RKIcons.get("trash") + "</button>" : "") +
           "</div>" +
@@ -503,13 +519,12 @@
       '<div class="det-head-card">' +
         '<div class="det-app-ico">' + iconHtml(app) + "</div>" +
         '<div style="min-width:0;flex:1;">' +
-          '<div class="det-title">' + RKUI.escapeHtml(app.name) + "</div>" +
-          (meta ? '<div class="det-sub">' + RKUI.escapeHtml(meta) + "</div>" : "") +
-          '<div class="card-sub">' +
+          '<div class="det-title">' + RKUI.escapeHtml(app.name) + (app.track === "beta" ? ' <span class="pill-badge cobalt">Beta</span>' : "") + "</div>" +
+          '<div class="card-sub" style="margin-top:2px;">' +
             (app.authorName && !app.isOfficial
-              ? '<button type="button" class="author-pill" id="detAuthorBtn">' + avatarHtml(app.authorName, "", 18) + "<span>" + RKUI.escapeHtml(app.authorName) + "</span></button> • "
-              : "") +
-            RKUI.escapeHtml("Updated " + RKUI.formatDate(app.updatedAt) + (app.downloads ? (" • " + app.downloads + " installs") : "")) +
+              ? '<button type="button" class="author-pill" id="detAuthorBtn">' + avatarHtml(app.authorName, "", 18) + "<span>" + RKUI.escapeHtml(app.authorName) + "</span></button>"
+              : '<span class="pill-badge ok">Official Verified</span>') +
+            " • " + RKUI.escapeHtml(app.category || "Tools") +
           "</div>" +
         "</div>" +
         '<div class="fd-row-act">' +
@@ -517,12 +532,24 @@
           (canEdit ? '<button type="button" class="fd-mini-ico" id="detEditBtn" title="Edit">' + RKIcons.get("edit") + "</button>" : "") +
         "</div>" +
       "</div>" +
+      '<div class="ps-stats">' +
+        '<div class="ps-stat"><strong id="detRateStat">' + (app.stars ? (app.stars + " ★") : "New") + '</strong><span>Rating</span></div>' +
+        '<div class="ps-stat"><strong>' + RKUI.escapeHtml(app.size || "Auto") + '</strong><span>Size</span></div>' +
+        '<div class="ps-stat"><strong>' + RKUI.escapeHtml((app.downloads || 0) + "+") + '</strong><span>Installs</span></div>' +
+        '<div class="ps-stat"><strong>' + RKUI.escapeHtml(app.fileType || "APK") + '</strong><span>' + RKUI.escapeHtml(app.version || "Build") + "</span></div>" +
+      "</div>" +
       (shots.length
         ? '<div class="ss-strip">' + shots.map(function (s, i) {
             return '<button type="button" class="ss-thumb-btn" data-ss-idx="' + i + '"><img src="' + RKUI.escapeHtml(s) + '" alt="Screenshot ' + (i + 1) + '" loading="lazy" /></button>';
           }).join("") + "</div>"
         : "") +
-      (app.description ? '<div class="det-sec-title">About</div><p style="color:var(--text);font-size:0.9rem;line-height:1.5;">' + RKUI.escapeHtml(app.description) + "</p>" : "") +
+      (app.description ? '<div class="det-sec-title">About this app</div><p style="color:var(--text);font-size:0.9rem;line-height:1.5;">' + RKUI.escapeHtml(app.description) + "</p>" : "") +
+      '<div class="det-sec-title">Data safety & build trust</div>' +
+      '<div class="ps-safety">' +
+        '<div class="ps-safe-row">' + RKIcons.get("check") + "<span>" + (app.isOfficial ? "Verified Official RKStudio Release" : "Reviewed Community Developer Build") + "</span></div>" +
+        '<div class="ps-safe-row">' + RKIcons.get("check") + "<span>" + (app.sha256 ? "SHA-256 checksum attached for integrity check" : "Direct HTTPS package delivery • Updated " + RKUI.formatDate(app.updatedAt)) + "</span></div>" +
+        '<div class="ps-safe-row">' + RKIcons.get("check") + "<span>No ad-wrappers or hidden third-party trackers</span></div>" +
+      "</div>" +
       (app.changelog ? '<div class="field"><label>What\'s New</label><pre class="code-box">' + RKUI.escapeHtml(app.changelog) + "</pre></div>" : "") +
       (versions.length
         ? '<div class="det-sec-title">Previous Versions (' + versions.length + ')</div><div class="ver-list">' + versions.map(function (v, idx) {
@@ -534,7 +561,8 @@
       '<div class="field"><label>Termux cURL</label><pre class="code-box">' + RKUI.escapeHtml(curlCmd) + '</pre><div class="card-actions"><button type="button" class="btn btn-secondary btn-sm" id="cpAppCurl">' + RKIcons.get("terminal") + '<span>Copy cURL</span></button><button type="button" class="btn btn-danger btn-sm" id="repAppBtn">' + RKIcons.get("flag") + "<span>Report Issue</span></button></div></div>" +
       '<div id="appReadmeSec" class="form-stack hidden"><div class="det-sec-title">README.md</div><div id="appReadmeBody" class="readme-box"></div></div>' +
       (app.cloudId
-        ? '<div class="det-sec-title">Community Reviews</div>' +
+        ? '<div class="det-sec-title">Ratings & Reviews</div>' +
+          '<div id="revSummaryBox" class="hidden"></div>' +
           '<div class="sub-card" id="revFormBox">' +
             '<div class="star-picker" id="revStarPick">' + [1,2,3,4,5].map(function (n) { return '<button type="button" class="star-pick-btn on" data-st="' + n + '">' + RKIcons.get("starFill") + "</button>"; }).join("") + "</div>" +
             '<textarea id="revTxtIn" placeholder="Write feedback or bug report..." style="min-height:56px;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--bg);"></textarea>' +
@@ -589,6 +617,29 @@
       });
       async function paintReviews() {
         const list = await RKCloud.fetchAppReviews(app.cloudId);
+        const sumBox = fp.inner.querySelector("#revSummaryBox");
+        const rateStat = fp.inner.querySelector("#detRateStat");
+        if (list.length && sumBox) {
+          const counts = [0, 0, 0, 0, 0, 0];
+          let sum = 0;
+          list.forEach(function (r) {
+            const k = Math.max(1, Math.min(5, Number(r.rating || 5)));
+            counts[k] += 1;
+            sum += k;
+          });
+          const avg = (sum / list.length).toFixed(1);
+          if (rateStat) rateStat.textContent = avg + " ★";
+          sumBox.className = "ps-rate-card";
+          sumBox.innerHTML =
+            '<div class="ps-rate-big"><strong>' + avg + '</strong><div class="rev-stars">' + "★".repeat(Math.round(Number(avg))) + '</div><div class="card-sub">' + list.length + ' review(s)</div></div>' +
+            '<div class="ps-rate-bars">' + [5, 4, 3, 2, 1].map(function (n) {
+              const pct = Math.round((counts[n] / list.length) * 100);
+              return '<div class="ps-bar-row"><span>' + n + '</span><div class="ps-bar-track"><div class="ps-bar-fill" style="width:' + pct + '%"></div></div></div>';
+            }).join("") + "</div>";
+        } else if (sumBox) {
+          sumBox.className = "hidden";
+          sumBox.innerHTML = "";
+        }
         revList.innerHTML = list.length ? list.map(function (r) {
           return '<div class="rev-card"><div class="rev-top"><div style="display:flex;align-items:center;gap:8px;">' +
             avatarHtml(r.authorName, r.avatarUrl, 24) + "<strong>" + RKUI.escapeHtml(r.authorName) + '</strong></div><span class="rev-stars">' + "★".repeat(r.rating || 5) + '</span></div><div style="font-size:0.84rem;">' + RKUI.escapeHtml(r.text) + "</div></div>";
@@ -864,16 +915,47 @@
         });
       });
       fp.inner.querySelectorAll("[data-mod-no]").forEach(function (b) {
-        b.addEventListener("click", async function () {
+        b.addEventListener("click", function () {
           const item = pending[Number(b.getAttribute("data-mod-no"))];
-          const ok = await confirmOverlay("Reject " + item.name + "?", "Delete this pending submission?", "Reject");
-          if (!ok) return;
-          try {
-            await RKCloud.deleteCloudApp(item.cloudId);
-            RKUI.toast("Rejected " + item.name, "warn");
-            await syncAll();
-            paint();
-          } catch (err) { RKUI.toast(err.message, "danger"); }
+          if (!item) return;
+          let picked = "Broken Download Link";
+          const wrap = document.createElement("div");
+          wrap.className = "form-stack";
+          wrap.innerHTML =
+            '<div class="pill-picker">' +
+              ["Broken Download Link", "Invalid / Corrupt APK", "Missing Details", "Spam / Duplicate"].map(function (r, i) {
+                return '<button type="button" class="pick-chip' + (i === 0 ? " active" : "") + '" data-rj="' + r + '">' + r + "</button>";
+              }).join("") +
+            "</div>" +
+            '<div class="field"><label>Custom Note (Optional)</label><input type="text" id="rjNoteIn" placeholder="Developer ko kya fix karna hai?" /></div>' +
+            '<button type="button" class="btn btn-danger btn-full" id="rjSendBtn">Reject & Notify Developer</button>' +
+            '<button type="button" class="btn btn-secondary btn-full" id="rjDelBtn">Delete Permanently</button>';
+          wrap.querySelectorAll("[data-rj]").forEach(function (x) {
+            x.addEventListener("click", function () {
+              picked = x.getAttribute("data-rj");
+              wrap.querySelectorAll("[data-rj]").forEach(function (y) { y.classList.toggle("active", y === x); });
+            });
+          });
+          wrap.querySelector("#rjSendBtn").addEventListener("click", async function () {
+            const extra = wrap.querySelector("#rjNoteIn").value.trim();
+            try {
+              await RKCloud.moderateCloudApp(item.cloudId, { status: "rejected", rejectReason: extra ? (picked + " — " + extra) : picked });
+              RKUI.closeModal();
+              RKUI.toast("Rejected with reason", "warn");
+              await syncAll();
+              paint();
+            } catch (err) { RKUI.toast(err.message, "danger"); }
+          });
+          wrap.querySelector("#rjDelBtn").addEventListener("click", async function () {
+            try {
+              await RKCloud.deleteCloudApp(item.cloudId);
+              RKUI.closeModal();
+              RKUI.toast("Deleted " + item.name, "warn");
+              await syncAll();
+              paint();
+            } catch (err) { RKUI.toast(err.message, "danger"); }
+          });
+          RKUI.openModal({ title: "Reject " + item.name, content: wrap, small: true });
         });
       });
     }

@@ -234,6 +234,8 @@ window.RKCloud = (function () {
       changelog: String(d.changelog || ""),
       authorUid: String(d.authorUid || ""),
       authorName: String(d.authorName || "Developer"),
+      track: String(d.track || "production"),
+      rejectReason: String(d.rejectReason || ""),
       downloads: Number(d.downloads || 0),
       stars: Number(d.stars || 0),
       updatedAt: ts,
@@ -300,6 +302,7 @@ window.RKCloud = (function () {
       githubRepo: String(item.githubRepo || "").trim(),
       description: String(item.description || "").trim(),
       changelog: String(item.changelog || "").trim(),
+      track: String(item.track || "production"),
       versions: Array.isArray(item.versions) ? item.versions.slice(0, 12) : [],
       updatedAt: now
     };
@@ -309,6 +312,10 @@ window.RKCloud = (function () {
         if (item.featured !== undefined) record.featured = Boolean(item.featured);
         if (item.isOfficial !== undefined) record.isOfficial = Boolean(item.isOfficial);
         if (item.status) record.status = item.status;
+        if (item.rejectReason !== undefined) record.rejectReason = String(item.rejectReason || "");
+      } else if (item.resubmit) {
+        record.status = "pending";
+        record.rejectReason = "";
       }
       await db.collection("apps").doc(existingCloudId).update(record);
       return existingCloudId;

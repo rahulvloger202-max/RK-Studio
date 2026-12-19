@@ -695,3 +695,47 @@ html[data-theme="light"] {
 .readme-box .rm-li { padding-left: 10px; }
 .readme-box .rm-img { width: 100%; max-height: 260px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); }
 .readme-box hr { border: none; border-top: 1px solid var(--line); margin: 4px 0; }
+
+/* Play Store Home Shelf, Ranks & Badges */
+.ps-sec-title { font-size: 0.92rem; font-weight: 800; padding: 10px 2px 6px; display: flex; align-items: center; justify-content: space-between; }
+.ps-shelf { display: flex; gap: 10px; overflow-x: auto; padding: 2px 0 10px; scrollbar-width: none; }
+.ps-shelf::-webkit-scrollbar { display: none; }
+.ps-card {
+  width: 112px; flex-shrink: 0; padding: 10px; border-radius: 16px; background: var(--surface);
+  border: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; cursor: pointer;
+}
+.ps-card:active { transform: scale(0.97); }
+.ps-card-ico { width: 64px; height: 64px; border-radius: 16px; overflow: hidden; background: var(--surface-2); display: grid; place-items: center; }
+.ps-card-ico img, .ps-card-ico svg { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ps-card-name { font-size: 0.8rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ps-card-sub { font-size: 0.7rem; color: var(--muted); font-weight: 600; }
+.ps-rank { width: 20px; text-align: center; font-size: 0.82rem; font-weight: 900; color: var(--muted); flex-shrink: 0; }
+
+/* Play Store App Page: 4-Col Stats, Data Safety & Rating Bars */
+.ps-stats {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+  padding: 10px 6px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); text-align: center;
+}
+.ps-stat { display: flex; flex-direction: column; align-items: center; gap: 2px; border-right: 1px solid var(--line); padding: 0 4px; }
+.ps-stat:last-child { border-right: none; }
+.ps-stat strong { font-size: 0.88rem; font-weight: 900; white-space: nowrap; }
+.ps-stat span { font-size: 0.66rem; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+
+.ps-safety {
+  padding: 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line);
+  display: flex; flex-direction: column; gap: 8px;
+}
+.ps-safe-row { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+.ps-safe-row svg { width: 15px; height: 15px; color: var(--ok); flex-shrink: 0; }
+
+.ps-rate-card {
+  display: grid; grid-template-columns: 84px 1fr; gap: 14px; align-items: center;
+  padding: 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line);
+}
+.ps-rate-big { text-align: center; }
+.ps-rate-big strong { display: block; font-size: 2rem; font-weight: 900; line-height: 1; }
+.ps-rate-bars { display: flex; flex-direction: column; gap: 4px; }
+.ps-bar-row { display: flex; align-items: center; gap: 8px; font-size: 0.72rem; font-weight: 800; color: var(--muted); }
+.ps-bar-track { flex: 1; height: 7px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.ps-bar-fill { height: 100%; border-radius: 999px; background: var(--accent); }
+.pill-badge.danger { background: var(--danger-soft); color: var(--danger); }
