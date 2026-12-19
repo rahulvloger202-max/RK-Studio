@@ -1,4 +1,32 @@
 {
-  "updatedAt": "2026-12-18T00:00:00Z",
-  "apps": []
+  "updatedAt": "2026-12-19T00:46:56Z",
+  "apps": [
+    {
+      "id": "primx-ide",
+      "name": "PrimX-IDE",
+      "version": "v6.1",
+      "category": "IDEs",
+      "fileType": "APK",
+      "size": "30.04 MB",
+      "featured": true,
+      "isOfficial": true,
+      "iconUrl": "builtin:primx",
+      "screenshots": [],
+      "sha256": "",
+      "downloadUrl": "https://github.com/rahulvloger202-max/RK-Studio/releases/download/v6.1/app-release-6.1.apk",
+      "githubRepo": "rahulvloger202-max/RK-Studio",
+      "description": "On-device Android IDE with Canvas code editor, offline ECJ/AAPT2/D8 APK builder, PRoot Termux terminal, and AI Copilot.",
+      "changelog": "Public release v6.1 with improved AI Copilot, Vector UI, and offline APK compiler.",
+      "updatedAt": "2026-12-19T00:46:56Z",
+      "versions": [
+        {
+          "version": "v1.0.0",
+          "size": "",
+          "downloadUrl": "https://github.com/rahulvloger202-max/RK-Studio/releases/download/v1.0.0/PrimX-IDE-v1.0.apk",
+          "sha256": "",
+          "updatedAt": "2026-11-01T00:00:00Z"
+        }
+      ]
+    }
+  ]
 }
