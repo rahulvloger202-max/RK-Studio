@@ -1,8 +1,28 @@
 window.RKStudioPanel = (function () {
   "use strict";
 
-  const CATEGORIES = ["IDEs", "APKs", "Compilers", "Termux", "Tools", "Scripts"];
+  const CATEGORIES = ["Games", "IDEs", "APKs", "Compilers", "Termux", "Tools", "Scripts"];
   const TYPES = ["APK", "ZIP", "JAR", "SCRIPT", "BIN"];
+
+  function autoDetectMeta(fileName, appName, desc) {
+    const fn = String(fileName || "").toLowerCase();
+    const hay = (fn + " " + String(appName || "") + " " + String(desc || "")).toLowerCase();
+    let fileType = "BIN";
+    if (/\.(apk|apks|xapk)$/.test(fn)) fileType = "APK";
+    else if (/\.(jar|aar)$/.test(fn)) fileType = "JAR";
+    else if (/\.(sh|py|js|bat)$/.test(fn)) fileType = "SCRIPT";
+    else if (/\.(zip|tar|gz|xz|7z|rar)$/.test(fn)) fileType = "ZIP";
+    else if (/\bapk\b/.test(hay)) fileType = "APK";
+
+    let category = "Tools";
+    if (/\b(game|games|racing|shooter|rpg|craft|dungeon|chess|puzzle|arcade|action|adventure|gta|wukong|mindustry|unciv)\b/.test(hay)) category = "Games";
+    else if (/\b(ide|studio|editor|primx|acode|vscode|spck|code)\b/.test(hay)) category = "IDEs";
+    else if (fileType === "JAR" || /\b(compiler|ecj|d8|r8|javac|clang|gcc|sdk|gradle|maven|apksig)\b/.test(hay)) category = "Compilers";
+    else if (/\b(termux|proot|ubuntu|debian|alpine|linux|shell)\b/.test(hay)) category = "Termux";
+    else if (fileType === "SCRIPT" || /\b(script|automation|helper)\b/.test(hay)) category = "Scripts";
+    else if (fileType === "APK") category = "APKs";
+    return { fileType: fileType, category: category };
+  }
 
   function openForgotPasswordModal(prefill) {
     const form = document.createElement("form");
@@ -399,61 +419,62 @@ window.RKStudioPanel = (function () {
     let lastTermuxCmd = "";
 
     const canPin = ownerUnlocked || Boolean(cloudUser && cloudUser.isAdmin);
-    const maxLabel = cloudUser ? "<=100 MB" : "<=50 MB";
+    let manualCat = Boolean(isEdit && a.category);
 
     const fp = ctx.openFullPage({
-      title: isEdit ? ("Edit " + a.name) : (target === "github" ? "Publish Official Tool" : "Publish Tool"),
+      title: isEdit ? ("Edit " + a.name) : "Publish on RKStudio",
       primaryLabel: isEdit ? "Save Changes" : "Publish"
     });
 
     fp.inner.innerHTML =
       '<div class="fp-icon-stage">' +
         '<button type="button" class="fp-icon-box" id="pubIconBox" aria-label="App Icon"></button>' +
-        '<span class="fp-icon-hint" id="pubIconHint">Tap to add icon (Real Image / SVG / Vector)</span>' +
+        '<span class="fp-icon-hint" id="pubIconHint">Tap to add icon (Photo / SVG / Vector)</span>' +
       "</div>" +
       '<div class="card-actions">' +
         '<input type="file" id="pubFileIn" class="hidden" />' +
-        '<button type="button" class="btn btn-ok btn-grow" id="pubPickFileBtn">' + RKIcons.get("upload") + "<span>Upload APK / Tool (" + maxLabel + ")</span></button>" +
+        '<button type="button" class="btn btn-ok btn-grow" id="pubPickFileBtn">' + RKIcons.get("upload") + "<span>Select APK / Game / Tool (Any Size)</span></button>" +
         (ownerUnlocked ? '<button type="button" class="btn btn-secondary" id="pubBucketBtn"><span>rk-uploads</span></button>' : "") +
       "</div>" +
+      '<div id="pubAutoMetaBadge" class="ps-auto-bar"></div>' +
+      '<input type="hidden" id="pubSize" value="' + RKUI.escapeHtml(a.size || "") + '" />' +
       '<div id="pubProgWrap" class="up-prog-box hidden">' +
         '<div class="up-prog-meta"><span id="pubProgLabel">Starting...</span><span id="pubProgPct">0%</span></div>' +
         '<div class="up-prog-bar"><div class="up-prog-fill" id="pubProgFill"></div></div>' +
         '<div class="card-actions" id="pubProgAct"><button type="button" class="btn btn-danger btn-sm" id="pubCancelUpBtn">Cancel Upload</button></div>' +
       "</div>" +
       '<div id="pubFileNote" class="code-box hidden"></div>' +
-      '<button type="button" class="btn btn-secondary btn-sm hidden" id="pubCopyCmdBtn">' + RKIcons.get("copy") + "<span>Copy Termux Command</span></button>" +
+      '<button type="button" class="btn btn-secondary btn-sm hidden" id="pubCopyCmdBtn">' + RKIcons.get("copy") + "<span>Copy 2GB Termux Command</span></button>" +
       '<div id="pubBucketList" class="updates-list hidden"></div>' +
       '<div class="form-grid-2">' +
-        '<div class="field"><label>Name *</label><input type="text" id="pubName" value="' + RKUI.escapeHtml(a.name || "") + '" placeholder="App or Tool Name" /></div>' +
-        '<div class="field"><label>Version (Optional)</label><input type="text" id="pubVer" value="' + RKUI.escapeHtml(a.version || "") + '" placeholder="v1.0" /></div>' +
+        '<div class="field"><label>App / Tool Name *</label><input type="text" id="pubName" value="' + RKUI.escapeHtml(a.name || "") + '" placeholder="e.g. PrimX-IDE" /></div>' +
+        '<div class="field"><label>Version</label><input type="text" id="pubVer" value="' + RKUI.escapeHtml(a.version || "") + '" placeholder="v1.0" /></div>' +
       "</div>" +
-      '<div class="field"><label>Download URL * (auto-fills on upload)</label><input type="url" id="pubUrl" class="mono-in" value="' + RKUI.escapeHtml(a.downloadUrl || "") + '" placeholder="https://..." /></div>' +
-      '<div class="field"><label>Category</label><div class="pill-picker" id="pubCatPick">' +
-        CATEGORIES.map(function (c) { return '<button type="button" class="pick-chip' + (c === selCat ? " active" : "") + '" data-v="' + c + '">' + c + "</button>"; }).join("") +
-      "</div></div>" +
-      '<div class="field"><label>File Type</label><div class="pill-picker" id="pubTypePick">' +
-        TYPES.map(function (t) { return '<button type="button" class="pick-chip' + (t === selType ? " active" : "") + '" data-v="' + t + '">' + t + "</button>"; }).join("") +
-      "</div></div>" +
-      '<div class="field"><label>Release Track</label><div class="pill-picker" id="pubTrackPick">' +
-        '<button type="button" class="pick-chip' + (selTrack === "production" ? " active" : "") + '" data-v="production">Production</button>' +
-        '<button type="button" class="pick-chip' + (selTrack === "beta" ? " active" : "") + '" data-v="beta">Beta</button>' +
-      "</div></div>" +
-      '<div class="form-grid-2">' +
-        '<div class="field"><label>Size (Optional)</label><input type="text" id="pubSize" value="' + RKUI.escapeHtml(a.size || "") + '" placeholder="Auto" /></div>' +
-        (canPin
-          ? '<div class="field"><label>Spotlight</label><button type="button" class="pick-chip' + (isFeatured ? " active" : "") + '" id="pubFeatBtn" style="height:40px;width:100%;">' + (isFeatured ? "Pinned on Top" : "Pin to Top") + "</button></div>"
-          : '<div class="field"><label>GitHub Repo (Optional)</label><input type="text" id="pubRepoIn" value="' + RKUI.escapeHtml(a.githubRepo || "") + '" placeholder="user/repo" /></div>') +
-      "</div>" +
+      '<div class="field"><label>About — Ye kya kaam karta hai?</label><textarea id="pubDesc" placeholder="Apne app, game ya tool ke baare mein likho...">' + RKUI.escapeHtml(a.description || "") + "</textarea></div>" +
       '<div class="field">' +
-        '<label>Screenshots (Optional)</label>' +
+        '<label>Screenshots (Unlimited)</label>' +
         '<input type="file" id="pubSsIn" accept="image/*" multiple class="hidden" />' +
         '<div class="card-actions"><button type="button" class="btn btn-secondary btn-sm" id="pubAddSsBtn">' + RKIcons.get("image") + "<span>Add Screenshots</span></button></div>" +
-        '<div id="pubSsProg" class="up-prog-box hidden"><div class="up-prog-meta"><span id="pubSsLabel">Uploading...</span><span id="pubSsPct">0%</span></div><div class="up-prog-bar"><div class="up-prog-fill" id="pubSsFill"></div></div></div>' +
+        '<div id="pubSsProg" class="up-prog-box hidden"><div class="up-prog-meta"><span id="pubSsLabel">Processing...</span><span id="pubSsPct">0%</span></div><div class="up-prog-bar"><div class="up-prog-fill" id="pubSsFill"></div></div></div>' +
         '<div id="pubSsStrip" class="ss-strip hidden"></div>' +
       "</div>" +
-      '<div class="field"><label>Description (Optional)</label><textarea id="pubDesc" placeholder="Optional details...">' + RKUI.escapeHtml(a.description || "") + "</textarea></div>" +
-      '<div class="field"><label>Changes (Optional)</label><input type="text" id="pubLog" value="' + RKUI.escapeHtml(a.changelog || "") + '" placeholder="Optional release notes" /></div>';
+      '<div class="field"><label>Download URL * (file upload par khud bhar jayega)</label><input type="url" id="pubUrl" class="mono-in" value="' + RKUI.escapeHtml(a.downloadUrl || "") + '" placeholder="https://..." /></div>' +
+      '<div class="field"><label>What\'s New (Optional)</label><input type="text" id="pubLog" value="' + RKUI.escapeHtml(a.changelog || "") + '" placeholder="New features or fixes" /></div>' +
+      '<details class="ps-dev-more"><summary>Optional: Manual Category, Track & Repo</summary><div class="form-stack">' +
+        '<div class="field"><label>Category (Auto-detected)</label><div class="pill-picker" id="pubCatPick">' +
+          CATEGORIES.map(function (c) { return '<button type="button" class="pick-chip' + (c === selCat ? " active" : "") + '" data-v="' + c + '">' + c + "</button>"; }).join("") +
+        "</div></div>" +
+        '<div class="field"><label>File Type (Auto-detected)</label><div class="pill-picker" id="pubTypePick">' +
+          TYPES.map(function (t) { return '<button type="button" class="pick-chip' + (t === selType ? " active" : "") + '" data-v="' + t + '">' + t + "</button>"; }).join("") +
+        "</div></div>" +
+        '<div class="field"><label>Release Track</label><div class="pill-picker" id="pubTrackPick">' +
+          '<button type="button" class="pick-chip' + (selTrack === "production" ? " active" : "") + '" data-v="production">Production</button>' +
+          '<button type="button" class="pick-chip' + (selTrack === "beta" ? " active" : "") + '" data-v="beta">Beta</button>' +
+        "</div></div>" +
+        (canPin
+          ? '<button type="button" class="pick-chip' + (isFeatured ? " active" : "") + '" id="pubFeatBtn" style="height:38px;width:100%;">' + (isFeatured ? "Pinned on Top" : "Pin to Spotlight") + "</button>"
+          : '<div class="field"><label>GitHub Repo (Optional)</label><input type="text" id="pubRepoIn" value="' + RKUI.escapeHtml(a.githubRepo || "") + '" placeholder="user/repo" /></div>') +
+      "</div></details>";
 
     const root = fp.inner;
     const iconBox = root.querySelector("#pubIconBox");
@@ -522,19 +543,45 @@ window.RKStudioPanel = (function () {
       });
     }
 
-    nameIn.addEventListener("input", syncReady);
-    urlIn.addEventListener("input", syncReady);
+    function syncAutoBadge() {
+      const sz = root.querySelector("#pubSize").value.trim() || "Auto Size";
+      const box = root.querySelector("#pubAutoMetaBadge");
+      if (box) {
+        box.innerHTML =
+          '<span>Auto:</span>' +
+          '<span class="pill-badge cobalt">' + RKUI.escapeHtml(selType) + "</span>" +
+          '<span class="pill-badge ok">' + RKUI.escapeHtml(selCat) + "</span>" +
+          '<span class="pill-badge">' + RKUI.escapeHtml(sz) + "</span>";
+      }
+      root.querySelectorAll("#pubCatPick .pick-chip").forEach(function (c) { c.classList.toggle("active", c.getAttribute("data-v") === selCat); });
+      root.querySelectorAll("#pubTypePick .pick-chip").forEach(function (c) { c.classList.toggle("active", c.getAttribute("data-v") === selType); });
+    }
+
+    function refreshAutoFromText() {
+      if (!manualCat) {
+        const det = autoDetectMeta(urlIn.value, nameIn.value, root.querySelector("#pubDesc").value);
+        selCat = det.category;
+        if (!root.querySelector("#pubSize").value.trim()) selType = det.fileType;
+        syncAutoBadge();
+      }
+      syncReady();
+    }
+
+    nameIn.addEventListener("input", refreshAutoFromText);
+    root.querySelector("#pubDesc").addEventListener("input", refreshAutoFromText);
+    urlIn.addEventListener("input", refreshAutoFromText);
 
     root.querySelectorAll("#pubCatPick .pick-chip").forEach(function (b) {
       b.addEventListener("click", function () {
+        manualCat = true;
         selCat = b.getAttribute("data-v");
-        root.querySelectorAll("#pubCatPick .pick-chip").forEach(function (c) { c.classList.toggle("active", c === b); });
+        syncAutoBadge();
       });
     });
     root.querySelectorAll("#pubTypePick .pick-chip").forEach(function (b) {
       b.addEventListener("click", function () {
         selType = b.getAttribute("data-v");
-        root.querySelectorAll("#pubTypePick .pick-chip").forEach(function (c) { c.classList.toggle("active", c === b); });
+        syncAutoBadge();
       });
     });
     root.querySelectorAll("#pubTrackPick .pick-chip").forEach(function (b) {
@@ -567,11 +614,7 @@ window.RKStudioPanel = (function () {
 
       try {
         for (let i = 0; i < files.length; i++) {
-          if (!ownerUnlocked && screenshots.length >= 4) {
-            RKUI.toast("Max 4 screenshots for cloud listing", "warn");
-            break;
-          }
-          sLbl.textContent = "Processing image " + (i + 1) + "/" + files.length + "...";
+          sLbl.textContent = "Processing screenshot " + (i + 1) + "/" + files.length + "...";
           const comp = await RKMedia.compressScreenshot(files[i]);
           if (ownerUnlocked) {
             const res = await RKGithub.uploadScreenshotFile(slug, comp.base64, comp.ext, function (pct) {
@@ -582,12 +625,23 @@ window.RKStudioPanel = (function () {
             });
             screenshots.push(res.downloadUrl);
           } else {
-            const totalChars = screenshots.reduce(function (acc, s) { return acc + String(s || "").length; }, 0);
-            if (totalChars + comp.previewUrl.length > 720000) {
-              RKUI.toast("Screenshot limit reached for cloud listing", "warn");
-              break;
+            let hostedUrl = "";
+            if (cloudUser) {
+              try {
+                const bin = atob(comp.base64);
+                const arr = new Uint8Array(bin.length);
+                for (let k = 0; k < bin.length; k++) arr[k] = bin.charCodeAt(k);
+                const ssFile = new File([arr], slug + "_ss_" + Date.now() + "." + comp.ext, { type: "image/" + (comp.ext === "jpg" ? "jpeg" : comp.ext) });
+                const up = await RKCloud.uploadViaMasterApi(ssFile, function (p) {
+                  const tp = Math.round(((i + (p.pct || 0) / 100) / files.length) * 100);
+                  sLbl.textContent = "Hosting shot " + (i + 1) + "/" + files.length;
+                  sPct.textContent = tp + "%";
+                  sFill.style.width = tp + "%";
+                });
+                if (up && up.downloadUrl) hostedUrl = up.downloadUrl;
+              } catch (e) {}
             }
-            screenshots.push(comp.previewUrl);
+            screenshots.push(hostedUrl || comp.previewUrl);
             const tp = Math.round(((i + 1) / files.length) * 100);
             sPct.textContent = tp + "%";
             sFill.style.width = tp + "%";
@@ -661,11 +715,10 @@ window.RKStudioPanel = (function () {
       }
       if (!nameIn.value.trim()) nameIn.value = f.name.replace(/\.[^.]+$/, "");
       root.querySelector("#pubSize").value = RKUI.formatBytes(f.size);
-      if (/\.apk$/i.test(f.name)) selType = "APK";
-      else if (/\.(jar|aar)$/i.test(f.name)) selType = "JAR";
-      else if (/\.sh$/i.test(f.name)) selType = "SCRIPT";
-      else if (/\.(zip|tar|gz|xz|7z)$/i.test(f.name)) selType = "ZIP";
-      root.querySelectorAll("#pubTypePick .pick-chip").forEach(function (c) { c.classList.toggle("active", c.getAttribute("data-v") === selType); });
+      const det = autoDetectMeta(f.name, nameIn.value, root.querySelector("#pubDesc").value);
+      selType = det.fileType;
+      if (!manualCat) selCat = det.category;
+      syncAutoBadge();
 
       fileUploading = true;
       activeAbort = { aborted: false, cancel: null };
@@ -799,6 +852,7 @@ window.RKStudioPanel = (function () {
 
     paintIconBox();
     paintSsStrip();
+    syncAutoBadge();
     syncReady();
   }
 

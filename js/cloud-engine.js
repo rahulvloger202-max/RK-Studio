@@ -3,8 +3,12 @@ window.RKCloud = (function () {
 
   const CFG = window.RK_CONFIG || {};
   const MASTER_API = String(CFG.masterApi || "https://rk-studio-api.onrender.com").replace(/\/+$/, "");
-  const ADMIN_EMAIL = String(CFG.adminEmail || "r45774092@gmail.com").toLowerCase().trim();
-  const MAX_CLOUD_BYTES = 100 * 1024 * 1024;
+  const ADMIN_EMAILS = (Array.isArray(CFG.adminEmails) && CFG.adminEmails.length
+    ? CFG.adminEmails
+    : [CFG.adminEmail || "r45774092@gmail.com"])
+    .map(function (e) { return String(e || "").toLowerCase().trim(); })
+    .filter(Boolean);
+  const MAX_CLOUD_BYTES = 2 * 1024 * 1024 * 1024;
   const STARS_KEY = "rk_stars_v2";
   const AVATAR_KEY = "rk_user_avatar_v1";
   let userAvatarCache = {};
@@ -17,7 +21,7 @@ window.RKCloud = (function () {
   let listeners = [];
 
   function isAdminEmail(email) {
-    return Boolean(email && String(email).toLowerCase().trim() === ADMIN_EMAIL);
+    return Boolean(email && ADMIN_EMAILS.indexOf(String(email).toLowerCase().trim()) !== -1);
   }
 
   function mapUser(fbUser) {
@@ -296,7 +300,7 @@ window.RKCloud = (function () {
       fileType: String(item.fileType || "APK").toUpperCase(),
       size: String(item.size || "").trim(),
       iconUrl: String(item.iconUrl || ""),
-      screenshots: Array.isArray(item.screenshots) ? item.screenshots.slice(0, 8) : [],
+      screenshots: Array.isArray(item.screenshots) ? item.screenshots : [],
       sha256: String(item.sha256 || ""),
       downloadUrl: String(item.downloadUrl || "").trim(),
       githubRepo: String(item.githubRepo || "").trim(),
@@ -375,7 +379,7 @@ window.RKCloud = (function () {
     if (!file) throw new Error("Select a file first.");
     if (/\.idsig$/i.test(file.name || "")) throw new Error("Signature (.idsig) file nahi, asli .apk chuno.");
     if (file.size < 16) throw new Error("Empty ya corrupt file upload nahi ho sakti.");
-    if (file.size > MAX_CLOUD_BYTES) throw new Error("File exceeds 100 MB limit.");
+    if (file.size > MAX_CLOUD_BYTES) throw new Error("File exceeds 2 GB limit.");
     const token = await getIdToken();
     if (!token) throw new Error("Sign in first to upload.");
 
