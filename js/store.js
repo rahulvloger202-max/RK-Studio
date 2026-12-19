@@ -532,6 +532,7 @@
       (app.githubRepo ? '<div class="card-actions"><a class="btn btn-secondary btn-sm" href="https://github.com/' + RKUI.escapeHtml(app.githubRepo.replace(/^https?:\/\/github\.com\//i, "")) + '" target="_blank" rel="noopener noreferrer">' + RKIcons.get("globe") + "<span>Source Repository</span></a></div>" : "") +
       (app.sha256 ? '<div class="field"><label>SHA-256</label><pre class="code-box">' + RKUI.escapeHtml(app.sha256) + '</pre><button type="button" class="btn btn-secondary btn-sm" id="cpAppSha">' + RKIcons.get("copy") + "<span>Copy SHA-256</span></button></div>" : "") +
       '<div class="field"><label>Termux cURL</label><pre class="code-box">' + RKUI.escapeHtml(curlCmd) + '</pre><div class="card-actions"><button type="button" class="btn btn-secondary btn-sm" id="cpAppCurl">' + RKIcons.get("terminal") + '<span>Copy cURL</span></button><button type="button" class="btn btn-danger btn-sm" id="repAppBtn">' + RKIcons.get("flag") + "<span>Report Issue</span></button></div></div>" +
+      '<div id="appReadmeSec" class="form-stack hidden"><div class="det-sec-title">README.md</div><div id="appReadmeBody" class="readme-box"></div></div>' +
       (app.cloudId
         ? '<div class="det-sec-title">Community Reviews</div>' +
           '<div class="sub-card" id="revFormBox">' +
@@ -573,6 +574,7 @@
 
     const authBtn = fp.inner.querySelector("#detAuthorBtn");
     if (authBtn) authBtn.addEventListener("click", function () { openAuthorProfile(app.authorName, app.authorUid); });
+    loadAppReadme(app, fp.inner);
 
     if (app.cloudId) {
       let pickedRating = 5;
@@ -638,6 +640,65 @@
       } catch (err) { RKUI.toast(err.message, "danger"); btn.disabled = false; }
     });
     RKUI.openModal({ title: "Report " + app.name, content: wrap, small: true });
+  }
+
+  function renderSimpleMd(md) {
+    const blocks = [];
+    let safe = RKUI.escapeHtml(String(md || "").replace(/\r\n/g, "\n"));
+    safe = safe.replace(/```[a-zA-Z0-9_-]*\n([\s\S]*?)```/g, function (_, code) {
+      const idx = blocks.length;
+      blocks.push('<pre class="code-box">' + code.trim() + "</pre>");
+      return "@@CODEBLOCK_" + idx + "@@";
+    });
+    const html = safe.split("\n").map(function (line) {
+      const t = line.trim();
+      if (!t) return "";
+      if (/^@@CODEBLOCK_\d+@@$/.test(t)) return t;
+      if (/^---+$/.test(t)) return "<hr />";
+      if (/^###\s+/.test(t)) return "<h4>" + fmtInlineMd(t.slice(4)) + "</h4>";
+      if (/^##\s+/.test(t)) return "<h3>" + fmtInlineMd(t.slice(3)) + "</h3>";
+      if (/^#\s+/.test(t)) return "<h2>" + fmtInlineMd(t.slice(2)) + "</h2>";
+      if (/^[-*]\s+/.test(t)) return '<div class="rm-li">• ' + fmtInlineMd(t.slice(2)) + "</div>";
+      return "<div>" + fmtInlineMd(t) + "</div>";
+    }).filter(Boolean).join("");
+    return html.replace(/@@CODEBLOCK_(\d+)@@/g, function (_, i) { return blocks[Number(i)] || ""; });
+  }
+
+  function fmtInlineMd(s) {
+    return s
+      .replace(/!\[([^\]]*)\]\(([^)]+)\)/g, function (_, alt, url) {
+        if (!/^(https?:\/\/|\.\/|\/)/i.test(url)) return "";
+        return '<img class="rm-img" src="' + url + '" alt="' + alt + '" loading="lazy" />';
+      })
+      .replace(/\[([^\]]+)\]\(([^)]+)\)/g, function (_, label, url) {
+        if (!/^(https?:\/\/|\.\/|\/)/i.test(url)) return label;
+        return '<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + label + "</a>";
+      })
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+      .replace(/`([^`]+)`/g, '<code class="rm-code">$1</code>');
+  }
+
+  async function loadAppReadme(app, root) {
+    const sec = root.querySelector("#appReadmeSec");
+    const box = root.querySelector("#appReadmeBody");
+    if (!sec || !box) return;
+    const repo = String(app.githubRepo || "").trim();
+    const isSelf = !repo || repo.toLowerCase() === (RKGithub.DEFAULT_OWNER + "/" + RKGithub.DEFAULT_REPO).toLowerCase();
+    const urls = isSelf
+      ? ["./README.md?t=" + Date.now()]
+      : ["https://raw.githubusercontent.com/" + repo + "/main/README.md", "https://raw.githubusercontent.com/" + repo + "/master/README.md"];
+    for (let i = 0; i < urls.length; i++) {
+      try {
+        const res = await fetch(urls[i], { cache: "no-store" });
+        if (!res.ok) continue;
+        const txt = await res.text();
+        if (txt && txt.trim().length > 10) {
+          box.innerHTML = renderSimpleMd(txt);
+          sec.classList.remove("hidden");
+          return;
+        }
+      } catch (e) {}
+    }
   }
 
   function openAuthorProfile(authorName, authorUid) {

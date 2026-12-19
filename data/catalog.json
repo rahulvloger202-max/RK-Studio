@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-19T00:46:56Z",
+  "updatedAt": "2026-12-19T00:50:30Z",
   "apps": [
     {
       "id": "primx-ide",
@@ -11,13 +11,13 @@
       "featured": true,
       "isOfficial": true,
       "iconUrl": "builtin:primx",
-      "screenshots": [],
+      "screenshots": ["./uploads/screens/app-release/1797500475531_tezn.webp"],
       "sha256": "",
       "downloadUrl": "https://github.com/rahulvloger202-max/RK-Studio/releases/download/v6.1/app-release-6.1.apk",
       "githubRepo": "rahulvloger202-max/RK-Studio",
-      "description": "On-device Android IDE with Canvas code editor, offline ECJ/AAPT2/D8 APK builder, PRoot Termux terminal, and AI Copilot.",
-      "changelog": "Public release v6.1 with improved AI Copilot, Vector UI, and offline APK compiler.",
-      "updatedAt": "2026-12-19T00:46:56Z",
+      "description": "Complete on-device Android IDE with custom Canvas code editor, offline ECJ/AAPT2/D8/apksigner APK builder, PRoot Termux terminal, Vector Icon Studio, Micro-Patch engine, and AI Copilot.",
+      "changelog": "v6.1: Upgraded AI Copilot with fast 3-model rotation, inline voice dictation, sharp 24x24 vector UI icons, offline Java 17 ECJ compiler pipeline, and smoother APK signing.",
+      "updatedAt": "2026-12-19T00:50:30Z",
       "versions": [
         {
           "version": "v1.0.0",
