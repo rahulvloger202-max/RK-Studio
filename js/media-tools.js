@@ -403,11 +403,102 @@ window.RKMedia = (function () {
     paint();
   }
 
+  async function extractApkIcon(file) {
+    try {
+      if (!file || !/\.apk$/i.test(file.name || "") || file.size < 64) return "";
+      const tailLen = Math.min(file.size, 65557);
+      const tailBuf = await file.slice(file.size - tailLen).arrayBuffer();
+      const tv = new DataView(tailBuf);
+      let eocd = -1;
+      for (let i = tailBuf.byteLength - 22; i >= 0; i--) {
+        if (tv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+      }
+      if (eocd < 0) return "";
+      const cdSize = tv.getUint32(eocd + 12, true);
+      const cdOff = tv.getUint32(eocd + 16, true);
+      if (!cdSize || cdOff + cdSize > file.size) return "";
+
+      const cdBuf = await file.slice(cdOff, cdOff + cdSize).arrayBuffer();
+      const cv = new DataView(cdBuf);
+      const dec = new TextDecoder("utf-8");
+      let best = null;
+      let p = 0;
+
+      while (p + 46 <= cdBuf.byteLength) {
+        if (cv.getUint32(p, true) !== 0x02014b50) break;
+        const method = cv.getUint16(p + 10, true);
+        const compSize = cv.getUint32(p + 20, true);
+        const uncompSize = cv.getUint32(p + 24, true);
+        const nLen = cv.getUint16(p + 28, true);
+        const eLen = cv.getUint16(p + 30, true);
+        const cLen = cv.getUint16(p + 32, true);
+        const locOff = cv.getUint32(p + 42, true);
+        const name = dec.decode(new Uint8Array(cdBuf, p + 46, nLen));
+        p += 46 + nLen + eLen + cLen;
+
+        if ((method !== 0 && method !== 8) || compSize < 120 || compSize > 4 * 1024 * 1024) continue;
+        if (!/\.(png|webp)$/i.test(name)) continue;
+        if (/background|monochrome|notify|notification|stat_/i.test(name)) continue;
+
+        let score = 0;
+        if (/ic_launcher(_round)?\.(png|webp)$/i.test(name)) score += 120;
+        else if (/ic_launcher/i.test(name)) score += 90;
+        else if (/(app_icon|launcher|logo|icon)\.(png|webp)$/i.test(name)) score += 55;
+        if (/mipmap/i.test(name)) score += 30;
+        else if (/drawable/i.test(name)) score += 10;
+        if (/xxxhdpi/i.test(name)) score += 40;
+        else if (/xxhdpi/i.test(name)) score += 35;
+        else if (/xhdpi/i.test(name)) score += 25;
+        else if (/hdpi/i.test(name)) score += 15;
+        if (/foreground/i.test(name)) score -= 25;
+        score += Math.min(20, Math.floor(uncompSize / 2048));
+
+        if (score >= 70 && (!best || score > best.score)) {
+          best = { name: name, method: method, compSize: compSize, locOff: locOff, score: score };
+        }
+      }
+      if (!best) return "";
+
+      const lhBuf = await file.slice(best.locOff, best.locOff + 30).arrayBuffer();
+      const lv = new DataView(lhBuf);
+      if (lv.getUint32(0, true) !== 0x04034b50) return "";
+      const dataOff = best.locOff + 30 + lv.getUint16(26, true) + lv.getUint16(28, true);
+      const compBuf = await file.slice(dataOff, dataOff + best.compSize).arrayBuffer();
+
+      let rawBuf = compBuf;
+      if (best.method === 8) {
+        if (typeof DecompressionStream === "undefined") return "";
+        const ds = new DecompressionStream("deflate-raw");
+        rawBuf = await new Response(new Blob([compBuf]).stream().pipeThrough(ds)).arrayBuffer();
+      }
+      const mime = /\.webp$/i.test(best.name) ? "image/webp" : "image/png";
+      const objUrl = URL.createObjectURL(new Blob([rawBuf], { type: mime }));
+      return await new Promise(function (resolve) {
+        const img = new Image();
+        img.onload = function () {
+          const canvas = document.createElement("canvas");
+          canvas.width = 192;
+          canvas.height = 192;
+          canvas.getContext("2d").drawImage(img, 0, 0, 192, 192);
+          URL.revokeObjectURL(objUrl);
+          let out = canvas.toDataURL("image/webp", 0.9);
+          if (out.indexOf("data:image/webp") !== 0) out = canvas.toDataURL("image/png");
+          resolve(out);
+        };
+        img.onerror = function () { URL.revokeObjectURL(objUrl); resolve(""); };
+        img.src = objUrl;
+      });
+    } catch (e) {
+      return "";
+    }
+  }
+
   return {
     sanitizeSvg: sanitizeSvg,
     vectorXmlToSvg: vectorXmlToSvg,
     svgToDataUrl: svgToDataUrl,
     compressScreenshot: compressScreenshot,
+    extractApkIcon: extractApkIcon,
     openIconStudio: openIconStudio,
     openLightbox: openLightbox
   };

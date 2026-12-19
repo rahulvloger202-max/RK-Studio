@@ -4,43 +4,29 @@
   const CACHE_KEY = "rk_hub_apps_v8";
   const FALLBACK_APPS = [
     {
-      id: "primx-ide",
-      source: "github",
-      name: "PrimX-IDE",
-      version: "v6.1",
-      category: "IDEs",
-      fileType: "APK",
-      size: "30.04 MB",
-      featured: true,
-      isOfficial: true,
-      status: "approved",
-      iconUrl: "builtin:primx",
-      screenshots: [],
-      sha256: "",
+      id: "primx-ide", source: "github", name: "PrimX-IDE", version: "v6.1", category: "IDEs",
+      fileType: "APK", size: "30.04 MB", featured: true, isOfficial: true, status: "approved",
+      iconUrl: "builtin:primx", screenshots: [], sha256: "", authorName: "Royan Alk",
+      downloads: 1240, stars: 98,
       downloadUrl: "https://github.com/rahulvloger202-max/RK-Studio/releases/download/v6.1/app-release-6.1.apk",
       githubRepo: "rahulvloger202-max/RK-Studio",
-      authorName: "Royan Alk",
-      downloads: 1240,
-      stars: 98,
       description: "On-device Android Studio clone with Canvas editor, offline ECJ/AAPT2/D8 APK builder, PRoot terminal, and AI Copilot.",
-      changelog: "Public v6.1 release.",
-      updatedAt: "2026-12-18T00:00:00Z",
-      versions: []
+      changelog: "Public v6.1 release.", updatedAt: "2026-12-18T00:00:00Z", versions: []
     }
   ];
 
   const SHOWCASE_APPS = [
-    { id: "sc-mindustry", source: "showcase", name: "Mindustry", version: "v146", category: "Games", fileType: "APK", size: "64.2 MB", status: "approved", isOfficial: false, authorName: "Anuken Studio", downloads: 8420, stars: 412, githubRepo: "Anuken/Mindustry", downloadUrl: "https://github.com/Anuken/Mindustry/releases/latest", description: "Open-source sandbox tower-defense & factory automation game for Android.", updatedAt: "2026-12-15T00:00:00Z", screenshots: [], versions: [] },
-    { id: "sc-shattered-pd", source: "showcase", name: "Shattered Pixel Dungeon", version: "v2.5", category: "Games", fileType: "APK", size: "18.6 MB", status: "approved", isOfficial: false, authorName: "Evan Pixel Dev", downloads: 6150, stars: 340, githubRepo: "00-Evan/shattered-pixel-dungeon", downloadUrl: "https://github.com/00-Evan/shattered-pixel-dungeon/releases/latest", description: "Classic roguelike dungeon crawler RPG with pixel art and offline gameplay.", updatedAt: "2026-12-14T00:00:00Z", screenshots: [], versions: [] },
-    { id: "sc-unciv", source: "showcase", name: "Unciv Strategy", version: "v4.14", category: "Games", fileType: "APK", size: "24.8 MB", status: "approved", isOfficial: false, authorName: "Yairm210 Games", downloads: 5290, stars: 285, githubRepo: "yairm210/Unciv", downloadUrl: "https://github.com/yairm210/Unciv/releases/latest", description: "Lightweight open-source civilization building strategy game with mod support.", updatedAt: "2026-12-13T00:00:00Z", screenshots: [], versions: [] },
-    { id: "sc-termux", source: "showcase", name: "Termux Terminal", version: "v0.118", category: "Termux", fileType: "APK", size: "96.4 MB", status: "approved", isOfficial: false, authorName: "Termux Dev Team", downloads: 9850, stars: 520, githubRepo: "termux/termux-app", downloadUrl: "https://github.com/termux/termux-app/releases/latest", description: "Full Linux terminal emulator and package environment for Android developers.", updatedAt: "2026-12-16T00:00:00Z", screenshots: [], versions: [] },
-    { id: "sc-acode", source: "showcase", name: "Acode Code Editor", version: "v1.10", category: "IDEs", fileType: "APK", size: "21.5 MB", status: "approved", isOfficial: false, authorName: "Foxdebug Labs", downloads: 4310, stars: 215, githubRepo: "deadlyjack/Acode", downloadUrl: "https://github.com/deadlyjack/Acode/releases/latest", description: "Fast lightweight HTML, CSS, JavaScript, and web code editor for Android.", updatedAt: "2026-12-12T00:00:00Z", screenshots: [], versions: [] },
-    { id: "sc-newpipe", source: "showcase", name: "NewPipe Media", version: "v0.27", category: "APKs", fileType: "APK", size: "11.2 MB", status: "approved", isOfficial: false, authorName: "TeamNewPipe", downloads: 7640, stars: 390, githubRepo: "TeamNewPipe/NewPipe", downloadUrl: "https://github.com/TeamNewPipe/NewPipe/releases/latest", description: "Lightweight privacy-friendly media streaming client with background playback.", updatedAt: "2026-12-14T00:00:00Z", screenshots: [], versions: [] },
-    { id: "sc-material-files", source: "showcase", name: "Material Files", version: "v1.7", category: "Tools", fileType: "APK", size: "6.8 MB", status: "approved", isOfficial: false, authorName: "ZhangHai Dev", downloads: 3890, stars: 194, githubRepo: "zhanghai/MaterialFiles", downloadUrl: "https://github.com/zhanghai/MaterialFiles/releases/latest", description: "Clean Material Design open-source file manager with root, FTP, and ZIP support.", updatedAt: "2026-12-11T00:00:00Z", screenshots: [], versions: [] },
-    { id: "sc-shizuku", source: "showcase", name: "Shizuku ADB Bridge", version: "v13.5", category: "Tools", fileType: "APK", size: "3.9 MB", status: "approved", isOfficial: false, authorName: "RikkaApps", downloads: 5120, stars: 276, githubRepo: "RikkaApps/Shizuku", downloadUrl: "https://github.com/RikkaApps/Shizuku/releases/latest", description: "Use system APIs directly via ADB wireless debugging without root access.", updatedAt: "2026-12-10T00:00:00Z", screenshots: [], versions: [] },
-    { id: "sc-ankidroid", source: "showcase", name: "AnkiDroid Flashcards", version: "v2.19", category: "APKs", fileType: "APK", size: "19.4 MB", status: "approved", isOfficial: false, authorName: "AnkiDroid Open", downloads: 3450, stars: 180, githubRepo: "ankidroid/Anki-Android", downloadUrl: "https://github.com/ankidroid/Anki-Android/releases/latest", description: "Spaced-repetition study flashcards app for coding, languages, and exams.", updatedAt: "2026-12-09T00:00:00Z", screenshots: [], versions: [] },
-    { id: "sc-droidify", source: "showcase", name: "Droid-ify Store", version: "v0.6", category: "APKs", fileType: "APK", size: "14.1 MB", status: "approved", isOfficial: false, authorName: "Iamlooker Dev", downloads: 2980, stars: 162, githubRepo: "Droid-ify/client", downloadUrl: "https://github.com/Droid-ify/client/releases/latest", description: "Fast Material You client for browsing and installing open-source Android APKs.", updatedAt: "2026-12-08T00:00:00Z", screenshots: [], versions: [] },
-    { id: "sc-rk-uploader", source: "showcase", name: "RKStudio CLI Uploader", version: "v2.1", category: "Scripts", fileType: "SCRIPT", size: "4.2 KB", status: "approved", isOfficial: true, authorName: "RK Dev Community", downloads: 1870, stars: 112, githubRepo: "rahulvloger202-max/RK-Studio", downloadUrl: "https://raw.githubusercontent.com/rahulvloger202-max/RK-Studio/main/rk-upload.sh", description: "Termux bash script to upload 2GB+ APKs directly to RKStudio Draft Releases.", updatedAt: "2026-12-17T00:00:00Z", screenshots: [], versions: [] }
+    { id: "sc-mindustry", source: "showcase", name: "Mindustry", version: "v146", category: "Games", fileType: "APK", size: "64.2 MB", status: "approved", isOfficial: false, iconUrl: "https://github.com/Anuken.png?size=160", authorName: "Anuken Studio", downloads: 8420, stars: 412, githubRepo: "Anuken/Mindustry", downloadUrl: "https://github.com/Anuken/Mindustry/releases/latest", description: "Open-source sandbox tower-defense & factory automation game for Android.", updatedAt: "2026-12-15T00:00:00Z", screenshots: [], versions: [] },
+    { id: "sc-shattered-pd", source: "showcase", name: "Shattered Pixel Dungeon", version: "v2.5", category: "Games", fileType: "APK", size: "18.6 MB", status: "approved", isOfficial: false, iconUrl: "https://github.com/00-Evan.png?size=160", authorName: "Evan Pixel Dev", downloads: 6150, stars: 340, githubRepo: "00-Evan/shattered-pixel-dungeon", downloadUrl: "https://github.com/00-Evan/shattered-pixel-dungeon/releases/latest", description: "Classic roguelike dungeon crawler RPG with pixel art and offline gameplay.", updatedAt: "2026-12-14T00:00:00Z", screenshots: [], versions: [] },
+    { id: "sc-unciv", source: "showcase", name: "Unciv Strategy", version: "v4.14", category: "Games", fileType: "APK", size: "24.8 MB", status: "approved", isOfficial: false, iconUrl: "https://github.com/yairm210.png?size=160", authorName: "Yairm210 Games", downloads: 5290, stars: 285, githubRepo: "yairm210/Unciv", downloadUrl: "https://github.com/yairm210/Unciv/releases/latest", description: "Lightweight open-source civilization building strategy game with mod support.", updatedAt: "2026-12-13T00:00:00Z", screenshots: [], versions: [] },
+    { id: "sc-termux", source: "showcase", name: "Termux Terminal", version: "v0.118", category: "Termux", fileType: "APK", size: "96.4 MB", status: "approved", isOfficial: false, iconUrl: "https://github.com/termux.png?size=160", authorName: "Termux Dev Team", downloads: 9850, stars: 520, githubRepo: "termux/termux-app", downloadUrl: "https://github.com/termux/termux-app/releases/latest", description: "Full Linux terminal emulator and package environment for Android developers.", updatedAt: "2026-12-16T00:00:00Z", screenshots: [], versions: [] },
+    { id: "sc-acode", source: "showcase", name: "Acode Code Editor", version: "v1.10", category: "IDEs", fileType: "APK", size: "21.5 MB", status: "approved", isOfficial: false, iconUrl: "https://github.com/deadlyjack.png?size=160", authorName: "Foxdebug Labs", downloads: 4310, stars: 215, githubRepo: "deadlyjack/Acode", downloadUrl: "https://github.com/deadlyjack/Acode/releases/latest", description: "Fast lightweight HTML, CSS, JavaScript, and web code editor for Android.", updatedAt: "2026-12-12T00:00:00Z", screenshots: [], versions: [] },
+    { id: "sc-newpipe", source: "showcase", name: "NewPipe Media", version: "v0.27", category: "APKs", fileType: "APK", size: "11.2 MB", status: "approved", isOfficial: false, iconUrl: "https://github.com/TeamNewPipe.png?size=160", authorName: "TeamNewPipe", downloads: 7640, stars: 390, githubRepo: "TeamNewPipe/NewPipe", downloadUrl: "https://github.com/TeamNewPipe/NewPipe/releases/latest", description: "Lightweight privacy-friendly media streaming client with background playback.", updatedAt: "2026-12-14T00:00:00Z", screenshots: [], versions: [] },
+    { id: "sc-vlc", source: "showcase", name: "VLC for Android", version: "v3.6", category: "APKs", fileType: "APK", size: "38.5 MB", status: "approved", isOfficial: false, iconUrl: "https://github.com/videolan.png?size=160", authorName: "VideoLAN", downloads: 9120, stars: 488, githubRepo: "videolan/vlc-android", downloadUrl: "https://github.com/videolan/vlc-android/releases", description: "Free open-source multimedia player supporting all video and audio formats.", updatedAt: "2026-12-15T00:00:00Z", screenshots: [], versions: [] },
+    { id: "sc-material-files", source: "showcase", name: "Material Files", version: "v1.7", category: "Tools", fileType: "APK", size: "6.8 MB", status: "approved", isOfficial: false, iconUrl: "https://github.com/zhanghai.png?size=160", authorName: "ZhangHai Dev", downloads: 3890, stars: 194, githubRepo: "zhanghai/MaterialFiles", downloadUrl: "https://github.com/zhanghai/MaterialFiles/releases/latest", description: "Clean Material Design open-source file manager with root, FTP, and ZIP support.", updatedAt: "2026-12-11T00:00:00Z", screenshots: [], versions: [] },
+    { id: "sc-shizuku", source: "showcase", name: "Shizuku ADB Bridge", version: "v13.5", category: "Tools", fileType: "APK", size: "3.9 MB", status: "approved", isOfficial: false, iconUrl: "https://github.com/RikkaApps.png?size=160", authorName: "RikkaApps", downloads: 5120, stars: 276, githubRepo: "RikkaApps/Shizuku", downloadUrl: "https://github.com/RikkaApps/Shizuku/releases/latest", description: "Use system APIs directly via ADB wireless debugging without root access.", updatedAt: "2026-12-10T00:00:00Z", screenshots: [], versions: [] },
+    { id: "sc-ankidroid", source: "showcase", name: "AnkiDroid Flashcards", version: "v2.19", category: "APKs", fileType: "APK", size: "19.4 MB", status: "approved", isOfficial: false, iconUrl: "https://github.com/ankidroid.png?size=160", authorName: "AnkiDroid Open", downloads: 3450, stars: 180, githubRepo: "ankidroid/Anki-Android", downloadUrl: "https://github.com/ankidroid/Anki-Android/releases/latest", description: "Spaced-repetition study flashcards app for coding, languages, and exams.", updatedAt: "2026-12-09T00:00:00Z", screenshots: [], versions: [] },
+    { id: "sc-droidify", source: "showcase", name: "Droid-ify Store", version: "v0.6", category: "APKs", fileType: "APK", size: "14.1 MB", status: "approved", isOfficial: false, iconUrl: "https://github.com/Droid-ify.png?size=160", authorName: "Iamlooker Dev", downloads: 2980, stars: 162, githubRepo: "Droid-ify/client", downloadUrl: "https://github.com/Droid-ify/client/releases/latest", description: "Fast Material You client for browsing and installing open-source Android APKs.", updatedAt: "2026-12-08T00:00:00Z", screenshots: [], versions: [] }
   ];
 
   let deepLinkHandled = false;
@@ -145,7 +131,7 @@
   function rebuildMergedApps() {
     const byUrl = new Set();
     const merged = [];
-    const ownerOn = RKGithub.loadConfig().connected;
+    const ownerOn = isOwnerActive();
     const u = RKCloud.getUser();
 
     state.ghApps.forEach(function (a) {
@@ -157,7 +143,7 @@
     state.cloudApps.forEach(function (c) {
       if (c.downloadUrl && byUrl.has(c.downloadUrl)) return;
       const isMine = u && c.authorUid === u.uid;
-      if (c.status !== "approved" && !ownerOn && !isMine && !(u && u.isAdmin)) return;
+      if (c.status !== "approved" && !ownerOn && !isMine) return;
       merged.push(c);
       if (c.downloadUrl) byUrl.add(c.downloadUrl);
     });
@@ -421,7 +407,7 @@
       const hero = list.find(function (x) { return x.featured; }) || list[0];
       rows = list.filter(function (x) { return x.id !== hero.id; });
       const games = rows.filter(function (x) { return String(x.category).toLowerCase() === "games"; });
-      const devTools = rows.filter(function (x) { return String(x.category).toLowerCase() !== "games"; });
+      const appsList = rows.filter(function (x) { return String(x.category).toLowerCase() !== "games"; });
       const mvnPkgs = RKMaven.getPackages().slice(0, 10);
       const meta = formatMetaLine([hero.category, hero.version, hero.size, hero.downloads ? (hero.downloads + "+ installs") : ""]);
 
@@ -430,10 +416,7 @@
           '<div class="fd-hero-top">' +
             '<div class="fd-hero-ico">' + iconHtml(hero) + "</div>" +
             '<div class="fd-hero-info">' +
-              '<div class="fd-hero-title">' + RKUI.escapeHtml(hero.name) +
-                (hero.isOfficial ? ' <span class="pill-badge ok">Verified</span>' : "") +
-                (hero.track === "beta" ? ' <span class="pill-badge cobalt">Beta</span>' : "") +
-              "</div>" +
+              '<div class="fd-hero-title">' + RKUI.escapeHtml(hero.name) + (hero.isOfficial ? ' <span class="pill-badge ok">Verified</span>' : "") + "</div>" +
               (meta ? '<div class="fd-hero-meta">' + RKUI.escapeHtml(meta) + "</div>" : "") +
             "</div>" +
           "</div>" +
@@ -444,24 +427,24 @@
             (isOwner ? '<button type="button" class="fd-mini-ico danger" data-app-del="' + RKUI.escapeHtml(hero.id) + '">' + RKIcons.get("trash") + "</button>" : "") +
           "</div>" +
         "</article>" +
-        (games.length ? '<div class="ps-sec-title"><span>Top Open-Source Games</span><span class="card-sub">' + games.length + ' games</span></div><div class="ps-shelf">' + shelfCards(games) + "</div>" : "") +
-        (devTools.length ? '<div class="ps-sec-title"><span>Apps, IDEs & Dev Tools</span><span class="card-sub">' + devTools.length + ' tools</span></div><div class="ps-shelf">' + shelfCards(devTools.slice(0, 10)) + "</div>" : "") +
+        (games.length ? '<div class="ps-sec-title"><span>Top Games</span><span class="card-sub">' + games.length + ' games</span></div><div class="ps-shelf">' + shelfCards(games) + "</div>" : "") +
+        (appsList.length ? '<div class="ps-sec-title"><span>Apps & Tools</span><span class="card-sub">' + appsList.length + ' apps</span></div><div class="ps-shelf">' + shelfCards(appsList.slice(0, 12)) + "</div>" : "") +
         (mvnPkgs.length
-          ? '<div class="ps-sec-title"><span>Maven Libraries & Compilers</span><button type="button" class="fd-ghost-btn" id="psAllMavenBtn">See All</button></div>' +
+          ? '<div class="ps-sec-title"><span>Maven Libraries</span><button type="button" class="fd-ghost-btn" id="psAllMavenBtn">See All</button></div>' +
             '<div class="ps-shelf">' + mvnPkgs.map(function (p) {
               return '<article class="ps-card" data-ps-mvn="' + RKUI.escapeHtml(p.id) + '">' +
                 '<div class="ps-card-ico">' + RKIcons.generateAppLogo(p.name || p.artifact, p.category) + "</div>" +
                 '<div class="ps-card-name">' + RKUI.escapeHtml(p.name || p.artifact) + "</div>" +
                 '<div class="ps-card-dev">' + RKUI.escapeHtml(p.category || "Maven") + "</div>" +
-                '<div class="ps-card-sub">' + RKUI.escapeHtml(p.version + " • ." + (p.packaging || "jar")) + "</div>" +
+                '<div class="ps-card-sub">' + RKUI.escapeHtml(p.version) + "</div>" +
               "</article>";
             }).join("") + "</div>"
           : "") +
         '<div class="ps-gh-banner" id="psOpenGhBtn">' +
-          '<div style="min-width:0;flex:1;"><div class="fd-row-title">Explore GitHub APKs & Games</div><div class="card-sub">Search live open-source releases directly from GitHub</div></div>' +
+          '<div style="min-width:0;flex:1;"><div class="fd-row-title">Search Live GitHub APKs & Games</div><div class="card-sub">Download thousands of open-source Android apps directly</div></div>' +
           '<span class="fd-get-btn">Explore</span>' +
         "</div>" +
-        '<div class="ps-sec-title"><span>Top Charts • All Tools</span></div>';
+        '<div class="ps-sec-title"><span>Top Charts</span></div>';
 
       wireStoreActions(heroSlot);
       const mvnAll = heroSlot.querySelector("#psAllMavenBtn");
@@ -480,13 +463,13 @@
 
     const showRank = state.sort !== "latest" || (state.category === "All" && !q);
     grid.innerHTML = rows.map(function (a, idx) {
-      const meta = formatMetaLine([a.version, a.size || a.fileType, a.stars ? (a.stars + "★") : "", a.downloads ? (a.downloads + "+") : "", a.authorName || ""]);
+      const meta = formatMetaLine([a.size || a.fileType, a.stars ? (a.stars + "★") : "", a.downloads ? (a.downloads + "+") : "", a.authorName || ""]);
       return (
         '<article class="fd-row" data-app-det="' + RKUI.escapeHtml(a.id) + '">' +
           (showRank ? '<span class="ps-rank">' + (idx + 1) + "</span>" : "") +
           '<div class="fd-app-ico">' + iconHtml(a) + "</div>" +
           '<div class="fd-row-body">' +
-            '<div class="fd-row-title">' + RKUI.escapeHtml(a.name) + (a.track === "beta" ? ' <span class="pill-badge cobalt">Beta</span>' : "") + "</div>" +
+            '<div class="fd-row-title">' + RKUI.escapeHtml(a.name) + "</div>" +
             (a.description ? '<div class="fd-row-desc">' + RKUI.escapeHtml(a.description) + "</div>" : "") +
             (meta ? '<div class="fd-row-meta">' + RKUI.escapeHtml(meta) + "</div>" : "") +
           "</div>" +
@@ -551,12 +534,9 @@
     const dl = RKUI.safeUrl(app.downloadUrl) || app.downloadUrl || "";
     const shots = (Array.isArray(app.screenshots) ? app.screenshots : []).map(safeMediaUrl).filter(Boolean);
     const versions = Array.isArray(app.versions) ? app.versions.filter(function (v) { return v && v.downloadUrl; }) : [];
-    const fname = String(app.name || "tool").replace(/\s+/g, "_") + "." + String(app.fileType || "apk").toLowerCase();
-    const curlCmd = 'curl -fSL -o "' + fname + '" "' + dl + '"';
-    const meta = formatMetaLine([app.category, app.version, app.fileType, app.size]);
-    const isOwner = RKGithub.loadConfig().connected;
+    const isOwner = isOwnerActive();
     const u = RKCloud.getUser();
-    const canEdit = isOwner || Boolean(u && app.source === "cloud" && (u.uid === app.authorUid || u.isAdmin));
+    const canEdit = isOwner || Boolean(u && app.source === "cloud" && u.uid === app.authorUid);
     let starred = RKCloud.hasStarred(app.id);
 
     setUrlAppParam(app.id);
@@ -576,12 +556,12 @@
       '<div class="det-head-card">' +
         '<div class="det-app-ico">' + iconHtml(app) + "</div>" +
         '<div style="min-width:0;flex:1;">' +
-          '<div class="det-title">' + RKUI.escapeHtml(app.name) + (app.track === "beta" ? ' <span class="pill-badge cobalt">Beta</span>' : "") + "</div>" +
+          '<div class="det-title">' + RKUI.escapeHtml(app.name) + "</div>" +
           '<div class="card-sub" style="margin-top:2px;">' +
-            (app.authorName && !app.isOfficial
+            (app.authorName
               ? '<button type="button" class="author-pill" id="detAuthorBtn">' + avatarHtml(app.authorName, "", 18) + "<span>" + RKUI.escapeHtml(app.authorName) + "</span></button>"
               : '<span class="pill-badge ok">Official Verified</span>') +
-            " • " + RKUI.escapeHtml(app.category || "Tools") +
+            " • " + RKUI.escapeHtml(app.category || "App") +
           "</div>" +
         "</div>" +
         '<div class="fd-row-act">' +
@@ -593,7 +573,7 @@
         '<div class="ps-stat"><strong id="detRateStat">' + (app.stars ? (app.stars + " ★") : "New") + '</strong><span>Rating</span></div>' +
         '<div class="ps-stat"><strong>' + RKUI.escapeHtml(app.size || "Auto") + '</strong><span>Size</span></div>' +
         '<div class="ps-stat"><strong>' + RKUI.escapeHtml((app.downloads || 0) + "+") + '</strong><span>Installs</span></div>' +
-        '<div class="ps-stat"><strong>' + RKUI.escapeHtml(app.fileType || "APK") + '</strong><span>' + RKUI.escapeHtml(app.version || "Build") + "</span></div>" +
+        '<div class="ps-stat"><strong>' + RKUI.escapeHtml(app.fileType || "APK") + '</strong><span>' + RKUI.escapeHtml(app.version || "Latest") + "</span></div>" +
       "</div>" +
       (shots.length
         ? '<div class="ss-strip">' + shots.map(function (s, i) {
@@ -601,36 +581,28 @@
           }).join("") + "</div>"
         : "") +
       (app.description ? '<div class="det-sec-title">About this app</div><p style="color:var(--text);font-size:0.9rem;line-height:1.5;">' + RKUI.escapeHtml(app.description) + "</p>" : "") +
-      '<div class="det-sec-title">Data safety & build trust</div>' +
+      (app.changelog ? '<div class="det-sec-title">What\'s new</div><p style="color:var(--muted);font-size:0.84rem;line-height:1.45;">' + RKUI.escapeHtml(app.changelog) + "</p>" : "") +
+      '<div class="det-sec-title">Data safety</div>' +
       '<div class="ps-safety">' +
-        '<div class="ps-safe-row">' + RKIcons.get("check") + "<span>" + (app.isOfficial ? "Verified Official RKStudio Release" : "Reviewed Community Developer Build") + "</span></div>" +
-        '<div class="ps-safe-row">' + RKIcons.get("check") + "<span>" + (app.sha256 ? "SHA-256 checksum attached for integrity check" : "Direct HTTPS package delivery • Updated " + RKUI.formatDate(app.updatedAt)) + "</span></div>" +
-        '<div class="ps-safe-row">' + RKIcons.get("check") + "<span>No ad-wrappers or hidden third-party trackers</span></div>" +
+        '<div class="ps-safe-row">' + RKIcons.get("check") + "<span>" + (app.isOfficial ? "Verified Official RKStudio Release" : "Open-Source / Reviewed Developer Build") + "</span></div>" +
+        '<div class="ps-safe-row">' + RKIcons.get("check") + "<span>Direct HTTPS install • Updated " + RKUI.formatDate(app.updatedAt) + "</span></div>" +
       "</div>" +
-      (app.changelog ? '<div class="field"><label>What\'s New</label><pre class="code-box">' + RKUI.escapeHtml(app.changelog) + "</pre></div>" : "") +
       (versions.length
         ? '<div class="det-sec-title">Previous Versions (' + versions.length + ')</div><div class="ver-list">' + versions.map(function (v, idx) {
-            return '<div class="ver-row"><div style="min-width:0;flex:1;"><strong>' + RKUI.escapeHtml(v.version || "Older Build") + '</strong><div class="card-sub">' + RKUI.escapeHtml(formatMetaLine([v.size, v.updatedAt ? RKUI.formatDate(v.updatedAt) : ""])) + '</div></div><button type="button" class="fd-get-btn" data-old-ver="' + idx + '">' + RKIcons.get("download") + "<span>Get</span></button></div>";
+            return '<div class="ver-row"><div style="min-width:0;flex:1;"><strong>' + RKUI.escapeHtml(v.version || "Older") + '</strong><div class="card-sub">' + RKUI.escapeHtml(formatMetaLine([v.size, v.updatedAt ? RKUI.formatDate(v.updatedAt) : ""])) + '</div></div><button type="button" class="fd-get-btn" data-old-ver="' + idx + '">' + RKIcons.get("download") + "<span>Install</span></button></div>";
           }).join("") + "</div>"
         : "") +
-      '<div class="card-actions">' +
-        (app.githubRepo ? '<a class="btn btn-secondary btn-sm" href="https://github.com/' + RKUI.escapeHtml(app.githubRepo.replace(/^https?:\/\/github\.com\//i, "")) + '" target="_blank" rel="noopener noreferrer">' + RKIcons.get("globe") + "<span>Source</span></a>" : "") +
-        '<button type="button" class="btn btn-danger btn-sm" id="repAppBtn">' + RKIcons.get("flag") + "<span>Report Issue</span></button>" +
-      "</div>" +
-      '<details class="ps-dev-more"><summary>Developer & Build Details (cURL / Hash)</summary><div class="form-stack">' +
-        (app.sha256 ? '<div class="field"><label>SHA-256</label><pre class="code-box">' + RKUI.escapeHtml(app.sha256) + '</pre><button type="button" class="btn btn-secondary btn-sm" id="cpAppSha">' + RKIcons.get("copy") + "<span>Copy SHA-256</span></button></div>" : "") +
-        '<div class="field"><label>Termux cURL</label><pre class="code-box">' + RKUI.escapeHtml(curlCmd) + '</pre><button type="button" class="btn btn-secondary btn-sm" id="cpAppCurl">' + RKIcons.get("terminal") + "<span>Copy cURL</span></button></div>" +
-      "</div></details>" +
       (app.cloudId
         ? '<div class="det-sec-title">Ratings & Reviews</div>' +
           '<div id="revSummaryBox" class="hidden"></div>' +
           '<div class="sub-card" id="revFormBox">' +
             '<div class="star-picker" id="revStarPick">' + [1,2,3,4,5].map(function (n) { return '<button type="button" class="star-pick-btn on" data-st="' + n + '">' + RKIcons.get("starFill") + "</button>"; }).join("") + "</div>" +
-            '<textarea id="revTxtIn" placeholder="Write feedback or bug report..." style="min-height:56px;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--bg);"></textarea>' +
+            '<textarea id="revTxtIn" placeholder="Write a review..." style="min-height:52px;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--bg);"></textarea>' +
             '<button type="button" class="btn btn-primary btn-sm" id="revPostBtn">' + RKIcons.get("message") + "<span>Post Review</span></button>" +
           "</div>" +
           '<div id="revListWrap" class="form-stack"></div>'
-        : "");
+        : "") +
+      '<div class="card-actions" style="justify-content:flex-end;margin-top:4px;"><button type="button" class="link-btn" id="repAppBtn">Flag as inappropriate / broken</button></div>';
 
     fp.secondaryBtn.addEventListener("click", function () { shareApp(app); });
     fp.primaryBtn.addEventListener("click", function () {
@@ -650,17 +622,13 @@
     fp.inner.querySelectorAll("[data-old-ver]").forEach(function (b) {
       b.addEventListener("click", function () {
         const v = versions[Number(b.getAttribute("data-old-ver"))];
-        if (v) startDownload({ name: app.name, version: v.version, url: v.downloadUrl, type: app.fileType || "APK", sizeText: v.size, sha256: v.sha256 });
+        if (v) startDownload({ name: app.name, version: v.version, url: v.downloadUrl, type: app.fileType || "APK", sizeText: v.size });
       });
     });
     const edBtn = fp.inner.querySelector("#detEditBtn");
     if (edBtn) edBtn.addEventListener("click", function () { fp.close(); RKStudioPanel.openPublishPage(getCtx(), app, app.source === "github"); });
-    const shaBtn = fp.inner.querySelector("#cpAppSha");
-    if (shaBtn) shaBtn.addEventListener("click", function () { RKUI.copyText(app.sha256, "SHA-256 copied"); });
-    fp.inner.querySelector("#cpAppCurl").addEventListener("click", function () { RKUI.copyText(curlCmd, "cURL copied"); });
     const repBtn = fp.inner.querySelector("#repAppBtn");
     if (repBtn) repBtn.addEventListener("click", function () { openReportModal(app); });
-
     const authBtn = fp.inner.querySelector("#detAuthorBtn");
     if (authBtn) authBtn.addEventListener("click", function () { openAuthorProfile(app.authorName, app.authorUid); });
 
@@ -682,40 +650,28 @@
         if (list.length && sumBox) {
           const counts = [0, 0, 0, 0, 0, 0];
           let sum = 0;
-          list.forEach(function (r) {
-            const k = Math.max(1, Math.min(5, Number(r.rating || 5)));
-            counts[k] += 1;
-            sum += k;
-          });
+          list.forEach(function (r) { const k = Math.max(1, Math.min(5, Number(r.rating || 5))); counts[k] += 1; sum += k; });
           const avg = (sum / list.length).toFixed(1);
           if (rateStat) rateStat.textContent = avg + " ★";
           sumBox.className = "ps-rate-card";
           sumBox.innerHTML =
             '<div class="ps-rate-big"><strong>' + avg + '</strong><div class="rev-stars">' + "★".repeat(Math.round(Number(avg))) + '</div><div class="card-sub">' + list.length + ' review(s)</div></div>' +
-            '<div class="ps-rate-bars">' + [5, 4, 3, 2, 1].map(function (n) {
-              const pct = Math.round((counts[n] / list.length) * 100);
-              return '<div class="ps-bar-row"><span>' + n + '</span><div class="ps-bar-track"><div class="ps-bar-fill" style="width:' + pct + '%"></div></div></div>';
+            '<div class="ps-rate-bars">' + [5,4,3,2,1].map(function (n) {
+              return '<div class="ps-bar-row"><span>' + n + '</span><div class="ps-bar-track"><div class="ps-bar-fill" style="width:' + Math.round((counts[n] / list.length) * 100) + '%"></div></div></div>';
             }).join("") + "</div>";
-        } else if (sumBox) {
-          sumBox.className = "hidden";
-          sumBox.innerHTML = "";
-        }
+        } else if (sumBox) { sumBox.className = "hidden"; }
         revList.innerHTML = list.length ? list.map(function (r) {
           return '<div class="rev-card"><div class="rev-top"><div style="display:flex;align-items:center;gap:8px;">' +
             avatarHtml(r.authorName, r.avatarUrl, 24) + "<strong>" + RKUI.escapeHtml(r.authorName) + '</strong></div><span class="rev-stars">' + "★".repeat(r.rating || 5) + '</span></div><div style="font-size:0.84rem;">' + RKUI.escapeHtml(r.text) + "</div></div>";
-        }).join("") : '<div class="card-sub">No reviews yet. Be the first to review!</div>';
+        }).join("") : '<div class="card-sub">No reviews yet.</div>';
       }
       fp.inner.querySelector("#revPostBtn").addEventListener("click", async function () {
         const btn = fp.inner.querySelector("#revPostBtn");
         const inp = fp.inner.querySelector("#revTxtIn");
         if (!RKCloud.getUser()) { RKStudioPanel.openAuthModal(getCtx()); return; }
         btn.disabled = true;
-        try {
-          await RKCloud.postAppReview(app.cloudId, pickedRating, inp.value);
-          inp.value = "";
-          RKUI.toast("Review posted!", "ok");
-          paintReviews();
-        } catch (err) { RKUI.toast(err.message, "danger"); }
+        try { await RKCloud.postAppReview(app.cloudId, pickedRating, inp.value); inp.value = ""; RKUI.toast("Review posted!", "ok"); paintReviews(); }
+        catch (err) { RKUI.toast(err.message, "danger"); }
         finally { btn.disabled = false; }
       });
       paintReviews();
@@ -794,32 +750,22 @@
   }
 
   function openOwnerUnlockModal() {
-    const cfg = RKGithub.loadConfig();
     const u = RKCloud.getUser();
     const isAdmin = Boolean(u && u.isAdmin);
     const wrap = document.createElement("div");
     wrap.className = "form-stack";
-    wrap.innerHTML =
-      (isAdmin
-        ? '<div class="acc-profile-hero">' +
-            avatarHtml(u.name, u.avatarUrl, 56) +
-            '<strong>' + RKUI.escapeHtml(u.name) + ' <span class="pill-badge cobalt">Owner</span></strong>' +
-            '<div class="card-sub">' + RKUI.escapeHtml(u.email) + "</div>" +
-            '<button type="button" class="btn btn-danger btn-sm" id="ownSignOutBtn">Lock & Sign Out</button>' +
-          "</div>"
-        : '<form id="ownEmailForm" class="form-stack">' +
-            '<div class="field"><label>Owner Email</label><input type="email" id="ownEmIn" required value="' + RKUI.escapeHtml((window.RK_CONFIG && window.RK_CONFIG.adminEmail) || "") + '" placeholder="owner@gmail.com" /></div>' +
-            '<div class="field"><label>Owner Password</label><input type="password" id="ownPwIn" required minlength="6" placeholder="Password" /></div>' +
-            '<button type="submit" class="btn btn-primary btn-full" id="ownLoginBtn">Unlock Owner Mode</button>' +
-          "</form>") +
-      '<details class="ps-dev-more"><summary>Optional: GitHub Repo PAT Sync</summary>' +
-        '<form id="ghPatForm" class="form-stack">' +
-          '<div class="field"><label>GitHub PAT Token</label><input type="password" id="ghPatIn" required value="' + RKUI.escapeHtml(cfg.token) + '" placeholder="ghp_..." /></div>' +
-          '<div class="field"><label>GitHub Repo Name</label><input type="text" id="ghRepoIn" required value="' + RKUI.escapeHtml(cfg.repo || RKGithub.DEFAULT_REPO) + '" placeholder="RK-Studio" /></div>' +
-          '<button type="submit" class="btn btn-secondary btn-full" id="ghConnectBtn">Connect GitHub Sync</button>' +
-          (cfg.connected ? '<button type="button" class="btn btn-danger btn-full" id="ghClearBtn">Disconnect GitHub PAT</button>' : "") +
-        "</form>" +
-      "</details>";
+    wrap.innerHTML = isAdmin
+      ? '<div class="acc-profile-hero">' +
+          avatarHtml(u.name, u.avatarUrl, 56) +
+          '<strong>' + RKUI.escapeHtml(u.name) + ' <span class="pill-badge cobalt">Owner</span></strong>' +
+          '<div class="card-sub">' + RKUI.escapeHtml(u.email) + "</div>" +
+          '<button type="button" class="btn btn-danger btn-sm" id="ownSignOutBtn">Lock & Sign Out</button>' +
+        "</div>"
+      : '<form id="ownEmailForm" class="form-stack">' +
+          '<div class="field"><label>Owner Email</label><input type="email" id="ownEmIn" required value="' + RKUI.escapeHtml((window.RK_CONFIG && window.RK_CONFIG.adminEmail) || "") + '" placeholder="owner@gmail.com" /></div>' +
+          '<div class="field"><label>Owner Password</label><input type="password" id="ownPwIn" required minlength="6" placeholder="Password" /></div>' +
+          '<button type="submit" class="btn btn-primary btn-full" id="ownLoginBtn">Unlock Owner Mode</button>' +
+        "</form>";
 
     const emForm = wrap.querySelector("#ownEmailForm");
     if (emForm) {
@@ -830,53 +776,22 @@
         btn.textContent = "Verifying...";
         try {
           const logged = await RKCloud.signIn(wrap.querySelector("#ownEmIn").value.trim(), wrap.querySelector("#ownPwIn").value);
-          if (!logged || !logged.isAdmin) {
-            await RKCloud.signOut();
-            throw new Error("Ye email Owner account nahi hai.");
-          }
+          if (!logged || !logged.isAdmin) { await RKCloud.signOut(); throw new Error("Ye email Owner account nahi hai."); }
           syncAccountBtn();
           syncOwnerUi();
           await syncAll();
           RKUI.closeModal();
           RKUI.toast("Owner Mode unlocked!", "ok");
         } catch (err) {
-          RKUI.toast(err.message || "Owner login failed", "danger");
+          RKUI.toast(err.message || "Login failed", "danger");
           btn.disabled = false;
           btn.textContent = "Unlock Owner Mode";
         }
       });
     }
-
     const outBtn = wrap.querySelector("#ownSignOutBtn");
-    if (outBtn) {
-      outBtn.addEventListener("click", async function () {
-        await RKCloud.signOut();
-        lockOwnerMode();
-        RKUI.closeModal();
-      });
-    }
-
-    wrap.querySelector("#ghPatForm").addEventListener("submit", async function (ev) {
-      ev.preventDefault();
-      const btn = wrap.querySelector("#ghConnectBtn");
-      btn.disabled = true;
-      btn.textContent = "Verifying...";
-      try {
-        await RKGithub.verifyAndConnect(wrap.querySelector("#ghPatIn").value, wrap.querySelector("#ghRepoIn").value, "main");
-        syncOwnerUi();
-        await syncAll();
-        RKUI.closeModal();
-        RKUI.toast("GitHub Sync connected", "ok");
-      } catch (err) {
-        RKUI.toast(err.message, "danger");
-        btn.disabled = false;
-        btn.textContent = "Connect GitHub Sync";
-      }
-    });
-    const clr = wrap.querySelector("#ghClearBtn");
-    if (clr) clr.addEventListener("click", function () { lockOwnerMode(); RKUI.closeModal(); });
-
-    RKUI.openModal({ title: "Owner Mode Access", content: wrap, small: true });
+    if (outBtn) outBtn.addEventListener("click", async function () { await RKCloud.signOut(); lockOwnerMode(); RKUI.closeModal(); });
+    RKUI.openModal({ title: "Owner Login", content: wrap, small: true });
   }
 
   function lockOwnerMode() {
@@ -1143,28 +1058,26 @@
         state.cloudApps = state.cloudApps.filter(function (x) { return x.cloudId !== app.cloudId; });
       } else {
         if (!RKGithub.loadConfig().connected) {
-          openOwnerUnlockModal();
-          RKUI.toast("GitHub file delete karne ke liye PAT connect karo", "warn");
-          return false;
+          markDeletedLocal(id, app.downloadUrl);
+          state.ghApps = state.ghApps.filter(function (x) { return x.id !== id; });
+          saveCachedApps(state.ghApps);
+        } else {
+          const catalog = await RKGithub.readCatalogFromGitHub();
+          const apps = (Array.isArray(catalog.apps) ? catalog.apps : []).filter(function (x) {
+            return x.id !== id && (!app.downloadUrl || x.downloadUrl !== app.downloadUrl);
+          });
+          await RKGithub.saveCatalogToGitHub({ apps: apps }, "Delete " + app.name);
+          markDeletedLocal(id, app.downloadUrl);
+          state.ghApps = apps;
+          saveCachedApps(apps);
         }
-        const catalog = await RKGithub.readCatalogFromGitHub();
-        const apps = (Array.isArray(catalog.apps) ? catalog.apps : []).filter(function (x) {
-          return x.id !== id && (!app.downloadUrl || x.downloadUrl !== app.downloadUrl);
-        });
-        await RKGithub.saveCatalogToGitHub({ apps: apps }, "Delete " + app.name);
-        markDeletedLocal(id, app.downloadUrl);
-        state.ghApps = apps;
-        saveCachedApps(apps);
       }
       rebuildMergedApps();
       renderStore();
       renderUpdates();
-      RKUI.toast("Deleted " + app.name, "warn");
+      RKUI.toast("Removed " + app.name, "warn");
       return true;
-    } catch (err) {
-      RKUI.toast(err.message, "danger");
-      return false;
-    }
+    } catch (err) { RKUI.toast(err.message, "danger"); return false; }
   }
 
   async function syncAll() {
@@ -1337,13 +1250,34 @@
       });
     });
 
+    const catStrip = document.getElementById("storeCatStrip");
+    if (catStrip && !catStrip.querySelector('[data-cat="Games"]')) {
+      const gBtn = document.createElement("button");
+      gBtn.type = "button";
+      gBtn.className = "fd-chip";
+      gBtn.setAttribute("data-cat", "Games");
+      gBtn.textContent = "Games";
+      const firstChip = catStrip.querySelector(".fd-chip");
+      if (firstChip && firstChip.nextSibling) catStrip.insertBefore(gBtn, firstChip.nextSibling);
+      else catStrip.appendChild(gBtn);
+      gBtn.addEventListener("click", function () {
+        document.querySelectorAll("#storeCatStrip .fd-chip").forEach(function (c) { c.classList.remove("active"); });
+        gBtn.classList.add("active");
+        state.category = "Games";
+        renderStore();
+      });
+    }
+
+    ["fabSyncGhBtn", "fabApiBtn"].forEach(function (fid) {
+      const el = document.getElementById(fid);
+      if (el) el.style.display = "none";
+    });
+
     const fabWrap = document.getElementById("fabWrap");
     document.getElementById("fabMainBtn").addEventListener("click", function () { fabWrap.classList.toggle("open"); });
     document.getElementById("fabPublishBtn").addEventListener("click", function () { fabWrap.classList.remove("open"); RKStudioPanel.openPublishPage(getCtx(), null, false); });
     document.getElementById("fabModBtn").addEventListener("click", function () { fabWrap.classList.remove("open"); openModerationPage(); });
     document.getElementById("fabManageBtn").addEventListener("click", function () { fabWrap.classList.remove("open"); openManagePublishedPage(); });
-    document.getElementById("fabSyncGhBtn").addEventListener("click", function () { fabWrap.classList.remove("open"); openImportGitHubModal(); });
-    document.getElementById("fabApiBtn").addEventListener("click", function () { fabWrap.classList.remove("open"); openApiAndTermuxModal(); });
     document.getElementById("fabLockBtn").addEventListener("click", function () { fabWrap.classList.remove("open"); lockOwnerMode(); });
     document.getElementById("updatesSyncBtn").addEventListener("click", function () { RKUI.toast("Refreshing...", "ok"); syncAll(); });
 
