@@ -1230,6 +1230,7 @@
     document.querySelectorAll(".fd-nav-btn").forEach(function (b) {
       b.addEventListener("click", function () { switchTab(b.getAttribute("data-tab")); });
     });
+
     const catStrip = document.getElementById("storeCatStrip");
     if (catStrip && !catStrip.querySelector('[data-cat="Games"]')) {
       const gBtn = document.createElement("button");
@@ -1250,36 +1251,25 @@
       });
     });
 
-    const catStrip = document.getElementById("storeCatStrip");
-    if (catStrip && !catStrip.querySelector('[data-cat="Games"]')) {
-      const gBtn = document.createElement("button");
-      gBtn.type = "button";
-      gBtn.className = "fd-chip";
-      gBtn.setAttribute("data-cat", "Games");
-      gBtn.textContent = "Games";
-      const firstChip = catStrip.querySelector(".fd-chip");
-      if (firstChip && firstChip.nextSibling) catStrip.insertBefore(gBtn, firstChip.nextSibling);
-      else catStrip.appendChild(gBtn);
-      gBtn.addEventListener("click", function () {
-        document.querySelectorAll("#storeCatStrip .fd-chip").forEach(function (c) { c.classList.remove("active"); });
-        gBtn.classList.add("active");
-        state.category = "Games";
-        renderStore();
-      });
-    }
-
     ["fabSyncGhBtn", "fabApiBtn"].forEach(function (fid) {
       const el = document.getElementById(fid);
       if (el) el.style.display = "none";
     });
 
     const fabWrap = document.getElementById("fabWrap");
-    document.getElementById("fabMainBtn").addEventListener("click", function () { fabWrap.classList.toggle("open"); });
-    document.getElementById("fabPublishBtn").addEventListener("click", function () { fabWrap.classList.remove("open"); RKStudioPanel.openPublishPage(getCtx(), null, false); });
-    document.getElementById("fabModBtn").addEventListener("click", function () { fabWrap.classList.remove("open"); openModerationPage(); });
-    document.getElementById("fabManageBtn").addEventListener("click", function () { fabWrap.classList.remove("open"); openManagePublishedPage(); });
-    document.getElementById("fabLockBtn").addEventListener("click", function () { fabWrap.classList.remove("open"); lockOwnerMode(); });
-    document.getElementById("updatesSyncBtn").addEventListener("click", function () { RKUI.toast("Refreshing...", "ok"); syncAll(); });
+    if (fabWrap) {
+      const bind = function (id, fn) {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener("click", fn);
+      };
+      bind("fabMainBtn", function () { fabWrap.classList.toggle("open"); });
+      bind("fabPublishBtn", function () { fabWrap.classList.remove("open"); RKStudioPanel.openPublishPage(getCtx(), null, false); });
+      bind("fabModBtn", function () { fabWrap.classList.remove("open"); openModerationPage(); });
+      bind("fabManageBtn", function () { fabWrap.classList.remove("open"); openManagePublishedPage(); });
+      bind("fabLockBtn", function () { fabWrap.classList.remove("open"); lockOwnerMode(); });
+    }
+    const updSync = document.getElementById("updatesSyncBtn");
+    if (updSync) updSync.addEventListener("click", function () { RKUI.toast("Refreshing...", "ok"); syncAll(); });
 
     RKCloud.warmUpMasterApi();
     syncAll();
