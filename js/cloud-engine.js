@@ -534,6 +534,62 @@ window.RKCloud = (function () {
     return data;
   }
 
+  function channelDocId(slug) {
+    return String(slug || "").toLowerCase().trim().replace(/[^a-z0-9._-]+/g, "__");
+  }
+
+  async function fetchCloudChannels() {
+    if (!isReady() || !db) return [];
+    try {
+      const snap = await db.collection("channels").limit(40).get();
+      const out = [];
+      snap.forEach(function (doc) {
+        const d = doc.data() || {};
+        if (d.slug) out.push(Object.assign({ id: doc.id }, d));
+      });
+      out.sort(function (a, b) { return (b.updatedAt || 0) - (a.updatedAt || 0); });
+      return out;
+    } catch (e) {
+      return [];
+    }
+  }
+
+  async function saveCloudChannel(ch) {
+    if (!isReady() || !db || !currentUser || !ch || !ch.slug) return false;
+    try {
+      const docId = channelDocId(ch.slug);
+      await db.collection("channels").doc(docId).set({
+        slug: String(ch.slug).trim(),
+        name: String(ch.name || ch.slug.split("/")[1] || ch.slug).trim(),
+        owner: String(ch.owner || ch.slug.split("/")[0] || "").trim(),
+        avatar: String(ch.avatar || ""),
+        description: String(ch.description || "").slice(0, 240),
+        category: String(ch.category || "Open Source"),
+        stars: Number(ch.stars || 0),
+        forks: Number(ch.forks || 0),
+        language: String(ch.language || ""),
+        branch: String(ch.branch || "main"),
+        htmlUrl: String(ch.htmlUrl || ("https://github.com/" + ch.slug)),
+        addedByUid: currentUser.uid,
+        addedByName: currentUser.name,
+        updatedAt: Date.now()
+      }, { merge: true });
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  async function deleteCloudChannel(slug) {
+    if (!isReady() || !db || !currentUser || !slug) return false;
+    try {
+      await db.collection("channels").doc(channelDocId(slug)).delete();
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
   return {
     MASTER_API: MASTER_API,
     MAX_CLOUD_BYTES: MAX_CLOUD_BYTES,
@@ -568,6 +624,9 @@ window.RKCloud = (function () {
     postAppReview: postAppReview,
     submitAppReport: submitAppReport,
     fetchAppReports: fetchAppReports,
-    resolveAppReport: resolveAppReport
+    resolveAppReport: resolveAppReport,
+    fetchCloudChannels: fetchCloudChannels,
+    saveCloudChannel: saveCloudChannel,
+    deleteCloudChannel: deleteCloudChannel
   };
 })();
