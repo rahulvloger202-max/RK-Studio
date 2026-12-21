@@ -14,9 +14,9 @@
       "sha256": "",
       "downloadUrl": "https://github.com/rahulvloger202-max/RK-Studio/releases/download/v6.1/app-release-6.1.apk",
       "githubRepo": "rahulvloger202-max/RK-Studio",
-      "description": "Complete on-device Android IDE with custom Canvas code editor, offline ECJ/AAPT2/D8/apksigner APK builder, PRoot Termux terminal, Vector Icon Studio, Micro-Patch engine, and AI Copilot.",
-      "changelog": "v6.1: Upgraded AI Copilot with fast 3-model rotation, inline voice dictation, sharp 24x24 vector UI icons, offline Java 17 ECJ compiler pipeline, and smoother APK signing.",
-      "updatedAt": "2026-12-19T00:59:10.671Z",
+      "description": "Complete on-device Android IDE with custom Canvas code editor, offline ECJ/AAPT2/D8/apksigner APK builder, 100% Native com.primx Termux & APT terminal, Vector Icon Studio, Micro-Patch engine, and AI Copilot.",
+      "changelog": "v6.1: Native com.primx terminal & APT package repo support, fast 3-model AI Copilot, inline voice dictation, sharp 24x24 vector UI icons, and offline Java 17 ECJ compiler pipeline.",
+      "updatedAt": "2026-12-21T15:30:00.000Z",
       "versions": [
         {
           "version": "v1.0.0",
@@ -27,6 +27,25 @@
         }
       ],
       "id": "primx-ide"
+    },
+    {
+      "id": "primx-native-packages",
+      "name": "PrimX Native Termux & APT",
+      "version": "v1-native-arm64",
+      "category": "Termux",
+      "fileType": "ZIP",
+      "size": "aarch64",
+      "featured": false,
+      "isOfficial": true,
+      "iconUrl": "builtin:primx",
+      "screenshots": [],
+      "sha256": "",
+      "downloadUrl": "https://github.com/rahulvloger202-max/primx-packages/releases/tag/v1-native-arm64",
+      "githubRepo": "rahulvloger202-max/primx-packages",
+      "description": "100% Native com.primx Termux arm64 bootstrap (zero PRoot) and live apt-arm64 Debian package repository for PrimX-IDE.",
+      "changelog": "Live apt-arm64 repository with 198+ native com.primx .deb packages (bash, curl, dpkg, apt, nano, tree, jq, make, unzip).",
+      "updatedAt": "2026-12-21T15:30:00.000Z",
+      "versions": []
     }
   ]
 }
