@@ -14,7 +14,7 @@
   <link rel="icon" type="image/jpeg" href="./assets/rkstudio-logo.jpg" />
   <link rel="apple-touch-icon" href="./assets/rkstudio-logo.jpg" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./css/fdroid.css?v=30" />
+  <link rel="stylesheet" href="./css/fdroid.css?v=31" />
 </head>
 <body>
   <div id="toastRoot" class="toast-stack" aria-live="polite"></div>
@@ -51,11 +51,13 @@
     <section id="panel-store" class="tab-panel active">
       <div class="fd-chips" id="storeCatStrip">
         <button type="button" class="fd-chip active" data-cat="All">All</button>
-        <button type="button" class="fd-chip" data-cat="IDEs">IDEs</button>
+        <button type="button" class="fd-chip" data-cat="Games">Games</button>
         <button type="button" class="fd-chip" data-cat="APKs">APKs</button>
-        <button type="button" class="fd-chip" data-cat="Compilers">Compilers</button>
-        <button type="button" class="fd-chip" data-cat="Termux">Termux</button>
+        <button type="button" class="fd-chip" data-cat="IDEs">IDEs</button>
         <button type="button" class="fd-chip" data-cat="Tools">Tools</button>
+        <button type="button" class="fd-chip" data-cat="Open Source">Open Source</button>
+        <button type="button" class="fd-chip" data-cat="Termux">Termux</button>
+        <button type="button" class="fd-chip" data-cat="Compilers">Compilers</button>
         <button type="button" class="fd-chip" data-cat="Scripts">Scripts</button>
       </div>
       <div class="fd-sort-row" id="storeSortStrip">
@@ -67,22 +69,41 @@
       <div id="storeGrid" class="fd-list"></div>
     </section>
 
-    <!-- EXPLORE GITHUB APKS & TOOLS -->
+    <!-- CHANNELS & GITHUB REPOS -->
     <section id="panel-explore" class="tab-panel">
-      <div class="fd-resolver">
-        <div class="fd-res-row">
-          <input type="search" id="ghSearchIn" placeholder="Search GitHub APKs, Termux, Shizuku..." autocomplete="off" />
-          <button type="button" class="fd-pill-btn" id="ghSearchBtn">Search</button>
-        </div>
-        <div class="fd-chips" id="ghTopicStrip" style="padding:2px 0 0;">
-          <button type="button" class="fd-chip active" data-ghq="android apk open source">Popular APKs</button>
-          <button type="button" class="fd-chip" data-ghq="termux android">Termux</button>
-          <button type="button" class="fd-chip" data-ghq="android code editor ide">Android IDEs</button>
-          <button type="button" class="fd-chip" data-ghq="shizuku android">Shizuku</button>
-          <button type="button" class="fd-chip" data-ghq="java compiler dex android">Compilers</button>
-        </div>
+      <div class="seg-tabs cols-2" id="exploreModeTabs" style="margin-bottom:10px;">
+        <button type="button" class="seg-tab active" data-exm="channels"><span data-ico="repo"></span><span>Channels</span></button>
+        <button type="button" class="seg-tab" data-exm="github"><span data-ico="globe"></span><span>GitHub Search</span></button>
       </div>
-      <div id="ghExploreGrid" class="fd-list"></div>
+
+      <div id="ghChannelsPane">
+        <div class="fd-resolver">
+          <div class="fd-res-row">
+            <input type="text" id="ghJoinRepoIn" class="mono-in" placeholder="Connect owner/repo or GitHub URL..." autocomplete="off" />
+            <button type="button" class="fd-pill-btn" id="ghJoinRepoBtn">Connect</button>
+          </div>
+          <div class="card-sub">Connect any GitHub repository as a live channel for APKs, releases, and README.</div>
+        </div>
+        <div id="ghChannelsGrid" class="fd-list"></div>
+      </div>
+
+      <div id="ghSearchPane" class="hidden">
+        <div class="fd-resolver">
+          <div class="fd-res-row">
+            <input type="search" id="ghSearchIn" placeholder="Search GitHub APKs, Games, Termux, IDEs..." autocomplete="off" />
+            <button type="button" class="fd-pill-btn" id="ghSearchBtn">Search</button>
+          </div>
+          <div class="fd-chips" id="ghTopicStrip" style="padding:2px 0 0;">
+            <button type="button" class="fd-chip active" data-ghq="android apk open source">Popular APKs</button>
+            <button type="button" class="fd-chip" data-ghq="android open source game apk">Games</button>
+            <button type="button" class="fd-chip" data-ghq="termux android">Termux</button>
+            <button type="button" class="fd-chip" data-ghq="android code editor ide">Android IDEs</button>
+            <button type="button" class="fd-chip" data-ghq="shizuku android">Shizuku</button>
+            <button type="button" class="fd-chip" data-ghq="java compiler dex android">Compilers</button>
+          </div>
+        </div>
+        <div id="ghExploreGrid" class="fd-list"></div>
+      </div>
     </section>
 
     <!-- MAVEN -->
@@ -148,8 +169,8 @@
       <span>Apps</span>
     </button>
     <button type="button" class="fd-nav-btn" data-tab="explore">
-      <span class="fd-nav-pill"><span class="fd-nav-ico" data-ico="globe"></span></span>
-      <span>Explore</span>
+      <span class="fd-nav-pill"><span class="fd-nav-ico" data-ico="repo"></span></span>
+      <span>Channels</span>
     </button>
     <button type="button" class="fd-nav-btn" data-tab="maven">
       <span class="fd-nav-pill"><span class="fd-nav-ico" data-ico="layers"></span></span>
@@ -205,17 +226,17 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 
-  <script src="./js/firebase-config.js?v=30"></script>
-  <script src="./js/icons.js?v=30"></script>
-  <script src="./js/ui.js?v=30"></script>
-  <script src="./js/media-tools.js?v=30"></script>
-  <script src="./js/downloader.js?v=30"></script>
-  <script src="./js/cloud-engine.js?v=30"></script>
-  <script src="./js/github-engine.js?v=30"></script>
-  <script src="./js/gh-explore.js?v=30"></script>
-  <script src="./js/maven.js?v=30"></script>
-  <script src="./js/studio-panel.js?v=30"></script>
-  <script src="./js/store.js?v=30"></script>
+  <script src="./js/firebase-config.js?v=31"></script>
+  <script src="./js/icons.js?v=31"></script>
+  <script src="./js/ui.js?v=31"></script>
+  <script src="./js/media-tools.js?v=31"></script>
+  <script src="./js/downloader.js?v=31"></script>
+  <script src="./js/cloud-engine.js?v=31"></script>
+  <script src="./js/github-engine.js?v=31"></script>
+  <script src="./js/gh-explore.js?v=31"></script>
+  <script src="./js/maven.js?v=31"></script>
+  <script src="./js/studio-panel.js?v=31"></script>
+  <script src="./js/store.js?v=31"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", function () {
