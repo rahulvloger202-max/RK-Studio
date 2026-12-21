@@ -1,11 +1,14 @@
 window.RKStudioPanel = (function () {
   "use strict";
 
+  const PUB_CATS = ["Games", "APKs", "IDEs", "Tools", "Open Source", "Termux", "Compilers", "Scripts"];
+
   function autoDetectMeta(fileName, appName, desc) {
     const fn = String(fileName || "").toLowerCase();
     const hay = (fn + " " + String(appName || "") + " " + String(desc || "")).toLowerCase();
     let fileType = "BIN";
     if (/\.(apk|apks|xapk)$/.test(fn)) fileType = "APK";
+    else if (/\.deb$/.test(fn)) fileType = "DEB";
     else if (/\.(jar|aar)$/.test(fn)) fileType = "JAR";
     else if (/\.(sh|py|js|bat)$/.test(fn)) fileType = "SCRIPT";
     else if (/\.(zip|tar|gz|xz|7z|rar)$/.test(fn)) fileType = "ZIP";
@@ -15,9 +18,10 @@ window.RKStudioPanel = (function () {
     if (/\b(game|games|racing|shooter|rpg|craft|dungeon|chess|puzzle|arcade|action|adventure|gta|wukong|mindustry|unciv)\b/.test(hay)) category = "Games";
     else if (/\b(ide|studio|editor|primx|acode|vscode|spck|code)\b/.test(hay)) category = "IDEs";
     else if (fileType === "JAR" || /\b(compiler|ecj|d8|r8|javac|clang|gcc|sdk|gradle|maven|apksig)\b/.test(hay)) category = "Compilers";
-    else if (/\b(termux|proot|ubuntu|debian|alpine|linux|shell)\b/.test(hay)) category = "Termux";
+    else if (fileType === "DEB" || /\b(termux|proot|ubuntu|debian|alpine|linux|shell|bootstrap|apt)\b/.test(hay)) category = "Termux";
     else if (fileType === "SCRIPT" || /\b(script|automation|helper)\b/.test(hay)) category = "Scripts";
     else if (fileType === "APK") category = "APKs";
+    else if (/\b(open source|opensource|github|repo|foss)\b/.test(hay)) category = "Open Source";
     return { fileType: fileType, category: category };
   }
 
@@ -404,6 +408,7 @@ window.RKStudioPanel = (function () {
     let sha256 = a.sha256 || "";
     let selCat = a.category || "APKs";
     let selType = a.fileType || "APK";
+    let manualCat = Boolean(a.category);
     let isFeatured = Boolean(a.featured);
     let screenshots = Array.isArray(a.screenshots) ? a.screenshots.slice() : [];
     let fileUploading = false;
@@ -421,12 +426,24 @@ window.RKStudioPanel = (function () {
         '<button type="button" class="fp-icon-box" id="pubIconBox" aria-label="App Icon"></button>' +
         '<span class="fp-icon-hint" id="pubIconHint">APK chunte hi asli icon khud lag jayega (ya tap karke badlo)</span>' +
       "</div>" +
+      '<div class="fd-resolver" style="margin-bottom:0;">' +
+        '<div class="card-sub">Connect GitHub Repo (Optional — auto-fills details &amp; latest release)</div>' +
+        '<div class="fd-res-row">' +
+          '<input type="text" id="pubGhRepo" class="mono-in" value="' + RKUI.escapeHtml(a.githubRepo || "") + '" placeholder="owner/repo or GitHub URL" />' +
+          '<button type="button" class="fd-pill-btn" id="pubGhFetchBtn">Fetch</button>' +
+        "</div>" +
+      "</div>" +
       '<div class="card-actions">' +
         '<input type="file" id="pubFileIn" class="hidden" />' +
         '<button type="button" class="btn btn-ok btn-grow" id="pubPickFileBtn">' + RKIcons.get("upload") + "<span>Select APK / Game / File</span></button>" +
         '<button type="button" class="btn btn-secondary" id="pubLinkToggleBtn"><span>Link</span></button>' +
       "</div>" +
       '<div id="pubAutoMetaBadge" class="ps-auto-bar"></div>' +
+      '<div class="field"><label>Category</label><div class="pill-picker" id="pubCatPick">' +
+        PUB_CATS.map(function (c) {
+          return '<button type="button" class="pick-chip' + (c === selCat ? " active" : "") + '" data-pcat="' + c + '">' + c + "</button>";
+        }).join("") +
+      "</div></div>" +
       '<input type="hidden" id="pubSize" value="' + RKUI.escapeHtml(a.size || "") + '" />' +
       '<div id="pubUrlWrap" class="field' + (isEdit || a.downloadUrl ? "" : " hidden") + '"><label>Direct Download Link</label><input type="url" id="pubUrl" class="mono-in" value="' + RKUI.escapeHtml(a.downloadUrl || "") + '" placeholder="https://..." /></div>' +
       '<div id="pubProgWrap" class="up-prog-box hidden">' +
@@ -439,6 +456,7 @@ window.RKStudioPanel = (function () {
         '<div class="field"><label>Version</label><input type="text" id="pubVer" value="' + RKUI.escapeHtml(a.version || "") + '" placeholder="v1.0" /></div>' +
       "</div>" +
       '<div class="field"><label>About — Ye kya kaam karta hai?</label><textarea id="pubDesc" placeholder="Apne app, game ya tool ke baare mein likho...">' + RKUI.escapeHtml(a.description || "") + "</textarea></div>" +
+      '<div class="field"><label>What\'s New / Changelog (Optional)</label><input type="text" id="pubLog" value="' + RKUI.escapeHtml(a.changelog || "") + '" placeholder="New features, bug fixes..." /></div>' +
       '<div class="field">' +
         '<label>Screenshots (Unlimited)</label>' +
         '<input type="file" id="pubSsIn" accept="image/*" multiple class="hidden" />' +
@@ -452,8 +470,11 @@ window.RKStudioPanel = (function () {
     const iconBox = root.querySelector("#pubIconBox");
     const iconHint = root.querySelector("#pubIconHint");
     const nameIn = root.querySelector("#pubName");
+    const verIn = root.querySelector("#pubVer");
     const urlIn = root.querySelector("#pubUrl");
     const descIn = root.querySelector("#pubDesc");
+    const logIn = root.querySelector("#pubLog");
+    const ghIn = root.querySelector("#pubGhRepo");
     const sizeIn = root.querySelector("#pubSize");
     const saveBtn = fp.primaryBtn;
     const progWrap = root.querySelector("#pubProgWrap");
@@ -481,12 +502,72 @@ window.RKStudioPanel = (function () {
       }
     }
 
+    function paintCatChips() {
+      root.querySelectorAll("#pubCatPick [data-pcat]").forEach(function (b) {
+        b.classList.toggle("active", b.getAttribute("data-pcat") === selCat);
+      });
+    }
+
     function refreshAuto() {
       const det = autoDetectMeta(urlIn.value, nameIn.value, descIn.value);
-      selCat = det.category;
+      if (!manualCat) {
+        selCat = det.category;
+        paintCatChips();
+      }
       if (!sizeIn.value.trim()) selType = det.fileType;
       syncAutoBadge();
       syncReady();
+    }
+
+    root.querySelectorAll("#pubCatPick [data-pcat]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        selCat = b.getAttribute("data-pcat") || "Tools";
+        manualCat = true;
+        paintCatChips();
+        syncAutoBadge();
+      });
+    });
+
+    const ghFetchBtn = root.querySelector("#pubGhFetchBtn");
+    if (ghFetchBtn && ghIn) {
+      ghFetchBtn.addEventListener("click", async function () {
+        const slug = RKExplore.parseRepoSlug(ghIn.value);
+        if (!slug) { RKUI.toast("Enter owner/repo (e.g. Anuken/Mindustry)", "warn"); return; }
+        ghFetchBtn.disabled = true;
+        ghFetchBtn.textContent = "Fetching...";
+        try {
+          const info = await RKExplore.fetchRepoInfo(slug);
+          ghIn.value = info.fullName;
+          if (!nameIn.value.trim()) nameIn.value = info.name;
+          if (!descIn.value.trim() && info.description) descIn.value = info.description;
+          if (!iconData && info.avatar) { iconData = info.avatar; paintIconBox(); }
+          const asset = await RKExplore.resolveDirectAsset(info.fullName);
+          if (asset) {
+            urlIn.value = asset.url;
+            if (!verIn.value.trim()) verIn.value = asset.tag;
+            sizeIn.value = asset.size;
+            selType = asset.fileType;
+          } else {
+            urlIn.value = "https://github.com/" + info.fullName + "/archive/refs/heads/" + encodeURIComponent(info.branch || "main") + ".zip";
+            if (!verIn.value.trim()) verIn.value = info.branch || "main";
+            selType = "ZIP";
+          }
+          root.querySelector("#pubUrlWrap").classList.remove("hidden");
+          if (!manualCat) {
+            selCat = autoDetectMeta(urlIn.value, nameIn.value, descIn.value).category;
+            paintCatChips();
+          }
+          syncAutoBadge();
+          syncReady();
+          RKExplore.connectChannel(info).catch(function () {});
+          RKUI.toast("Fetched " + info.name + " from GitHub!", "ok");
+        } catch (err) {
+          RKUI.toast(err.message || "Repo fetch failed", "danger");
+        } finally {
+          ghFetchBtn.disabled = false;
+          ghFetchBtn.textContent = "Fetch";
+        }
+      });
     }
 
     function paintIconBox() {
@@ -625,7 +706,10 @@ window.RKStudioPanel = (function () {
       sizeIn.value = RKUI.formatBytes(f.size);
       const det = autoDetectMeta(f.name, nameIn.value, descIn.value);
       selType = det.fileType;
-      selCat = det.category;
+      if (!manualCat) {
+        selCat = det.category;
+        paintCatChips();
+      }
       syncAutoBadge();
 
       if (/\.apk$/i.test(f.name || "") && !iconData && RKMedia.extractApkIcon) {
@@ -696,12 +780,13 @@ window.RKStudioPanel = (function () {
             prevVers.unshift({ version: a.version || "Older", downloadUrl: a.downloadUrl, size: a.size || "", updatedAt: a.updatedAt || "" });
           }
         }
+        const cleanGhRepo = ghIn ? (RKExplore.parseRepoSlug(ghIn.value) || ghIn.value.trim()) : (a.githubRepo || "");
         const item = {
           name: name, version: newVer, category: selCat, fileType: selType,
           size: sizeIn.value.trim(), featured: isFeatured, isOfficial: target === "github",
           resubmit: a.status === "rejected", iconUrl: iconData, screenshots: screenshots,
-          sha256: sha256, downloadUrl: newUrl, githubRepo: a.githubRepo || "",
-          description: descIn.value.trim(), changelog: a.changelog || "",
+          sha256: sha256, downloadUrl: newUrl, githubRepo: cleanGhRepo,
+          description: descIn.value.trim(), changelog: logIn ? logIn.value.trim() : (a.changelog || ""),
           updatedAt: new Date().toISOString(), versions: prevVers.slice(0, 12)
         };
         if (target === "github") {
