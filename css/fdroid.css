@@ -740,21 +740,9 @@ html[data-theme="light"] {
 .ps-bar-fill { height: 100%; border-radius: 999px; background: var(--accent); }
 .pill-badge.danger { background: var(--danger-soft); color: var(--danger); }
 
-/* Clean Play Store v29 */
+/* Play Store & Connected Repo Channels v31 */
 .fd-get-btn.solid { background: #01875f; color: #ffffff; }
-.ps-card-dev { font-size: 0.68rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ps-auto-bar {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 9px 12px;
-  border-radius: 12px; background: var(--surface); border: 1px solid var(--line);
-  font-size: 0.76rem; font-weight: 700; color: var(--muted);
-}
-.ps-gh-banner {
-  padding: 13px 14px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line);
-  display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0 4px; cursor: pointer;
-}
-
-/* Play Store Clean Polish v28 */
-.fd-get-btn.solid { background: #01875f; color: #ffffff; }
+.fd-get-btn.joined { background: var(--ok-soft); color: var(--ok); }
 .ps-card-dev { font-size: 0.68rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ps-auto-bar {
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 9px 12px;
@@ -773,3 +761,33 @@ html[data-theme="light"] {
   padding: 13px 14px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line);
   display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0 4px; cursor: pointer;
 }
+
+.ch-card {
+  width: 212px; flex-shrink: 0; padding: 12px; border-radius: 16px; background: var(--surface);
+  border: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; cursor: pointer;
+}
+.ch-card:active { transform: scale(0.98); }
+.ch-card-top { display: flex; align-items: center; gap: 10px; }
+.ch-card-ico {
+  width: 40px; height: 40px; border-radius: 12px; overflow: hidden; background: var(--surface-2);
+  flex-shrink: 0; display: grid; place-items: center;
+}
+.ch-card-ico img, .ch-card-ico svg { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ch-card-name { font-size: 0.85rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ch-card-slug { font-size: 0.7rem; color: var(--muted); font-family: var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ch-card-desc {
+  font-size: 0.75rem; color: var(--muted); display: -webkit-box;
+  -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.2em;
+}
+.ch-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: auto; }
+
+.gh-repo-card {
+  padding: 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.gh-stat-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.gh-stat-pill {
+  display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px;
+  background: var(--bg); border: 1px solid var(--line); font-size: 0.72rem; font-weight: 700; color: var(--muted);
+}
+.gh-stat-pill svg { width: 12px; height: 12px; color: var(--accent); }
