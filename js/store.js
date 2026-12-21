@@ -10,8 +10,18 @@
       downloads: 1240, stars: 98,
       downloadUrl: "https://github.com/rahulvloger202-max/RK-Studio/releases/download/v6.1/app-release-6.1.apk",
       githubRepo: "rahulvloger202-max/RK-Studio",
-      description: "On-device Android Studio clone with Canvas editor, offline ECJ/AAPT2/D8 APK builder, PRoot terminal, and AI Copilot.",
-      changelog: "Public v6.1 release.", updatedAt: "2026-12-18T00:00:00Z", versions: []
+      description: "On-device Android Studio clone with Canvas editor, offline ECJ/AAPT2/D8 APK builder, 100% Native com.primx Termux & APT terminal, and AI Copilot.",
+      changelog: "Public v6.1 release with native com.primx terminal support.", updatedAt: "2026-12-21T15:30:00Z", versions: []
+    },
+    {
+      id: "primx-native-packages", source: "github", name: "PrimX Native Termux & APT", version: "v1-native-arm64", category: "Termux",
+      fileType: "ZIP", size: "aarch64", featured: false, isOfficial: true, status: "approved",
+      iconUrl: "builtin:primx", screenshots: [], sha256: "", authorName: "Royan Alk",
+      downloads: 420, stars: 64,
+      downloadUrl: "https://github.com/rahulvloger202-max/primx-packages/releases/tag/v1-native-arm64",
+      githubRepo: "rahulvloger202-max/primx-packages",
+      description: "100% Native com.primx arm64 Termux bootstrap (zero PRoot) and live apt-arm64 package repository.",
+      changelog: "198+ native com.primx Debian packages live in apt-arm64.", updatedAt: "2026-12-21T15:30:00Z", versions: []
     }
   ];
 
@@ -182,13 +192,29 @@
     return RKIcons.generateAppLogo(app.name, app.category);
   }
 
-  function startDownload(item) {
+  async function startDownload(item) {
     const url = String((item && item.url) || "").trim();
     if (!isValidHttpUrl(url)) { RKUI.toast("Invalid download URL", "danger"); return; }
     if (item && item.cloudId) RKCloud.incrementDownload(item.cloudId);
-    const isPage = /github\.com\/[^/]+\/[^/]+\/(releases\/?$|tree\/|blob\/)/i.test(url) &&
-      !/\.(apk|zip|jar|aar|pom|sh|tar|gz|xz|bin)$/i.test(url.split("?")[0]);
-    if (isPage) {
+    const cleanPath = url.split("?")[0];
+    const hasFileExt = new RegExp("\\.(apk|zip|jar|aar|pom|sh|tar|gz|xz|deb|bin)$", "i").test(cleanPath);
+    const isGhPage = !hasFileExt && new RegExp("github\\.com/[^/]+/[^/]+/(releases(/latest|/tag/[^/]+)?/?$|tree/|blob/)", "i").test(cleanPath);
+
+    if (isGhPage) {
+      const slug = RKExplore.parseRepoSlug((item && item.githubRepo) || url);
+      if (slug) {
+        RKUI.toast("Finding latest file...", "ok");
+        const direct = await RKExplore.resolveDirectAsset(slug);
+        if (direct && direct.url) {
+          RKDownloader.start(Object.assign({}, item, {
+            url: direct.url,
+            version: direct.tag || item.version,
+            type: direct.fileType || item.type || "APK",
+            sizeText: direct.size || item.sizeText
+          }));
+          return;
+        }
+      }
       window.open(url, "_blank", "noopener,noreferrer");
       RKUI.toast("Opening release page...", "ok");
       return;
@@ -350,7 +376,7 @@
       b.addEventListener("click", function (ev) {
         ev.stopPropagation();
         const app = state.apps.find(function (x) { return x.id === b.getAttribute("data-app-dl"); });
-        if (app) startDownload({ name: app.name, version: app.version, url: app.downloadUrl, type: app.fileType || "APK", sizeText: app.size, sha256: app.sha256, cloudId: app.cloudId });
+        if (app) startDownload({ name: app.name, version: app.version, url: app.downloadUrl, type: app.fileType || "APK", sizeText: app.size, sha256: app.sha256, cloudId: app.cloudId, githubRepo: app.githubRepo });
       });
     });
     root.querySelectorAll("[data-app-ed]").forEach(function (b) {
@@ -376,8 +402,11 @@
 
     const list = state.apps.filter(function (a) {
       if (a.status !== "approved") return false;
-      const catOk = state.category === "All" || String(a.category || "").toLowerCase() === state.category.toLowerCase();
-      const hay = [a.name, a.version, a.category, a.fileType, a.description, a.authorName].join(" ").toLowerCase();
+      const selLow = state.category.toLowerCase();
+      const catOk = state.category === "All" ||
+        String(a.category || "").toLowerCase() === selLow ||
+        (selLow === "open source" && Boolean(a.githubRepo));
+      const hay = [a.name, a.version, a.category, a.fileType, a.description, a.authorName, a.githubRepo].join(" ").toLowerCase();
       return catOk && (!q || hay.indexOf(q) !== -1);
     }).sort(function (a, b) {
       if (state.sort === "popular") return (b.downloads || 0) - (a.downloads || 0);
@@ -408,6 +437,7 @@
       rows = list.filter(function (x) { return x.id !== hero.id; });
       const games = rows.filter(function (x) { return String(x.category).toLowerCase() === "games"; });
       const appsList = rows.filter(function (x) { return String(x.category).toLowerCase() !== "games"; });
+      const channels = RKExplore.getChannels().slice(0, 10);
       const mvnPkgs = RKMaven.getPackages().slice(0, 10);
       const meta = formatMetaLine([hero.category, hero.version, hero.size, hero.downloads ? (hero.downloads + "+ installs") : ""]);
 
@@ -427,8 +457,27 @@
             (isOwner ? '<button type="button" class="fd-mini-ico danger" data-app-del="' + RKUI.escapeHtml(hero.id) + '">' + RKIcons.get("trash") + "</button>" : "") +
           "</div>" +
         "</article>" +
+        (channels.length
+          ? '<div class="ps-sec-title"><span>Connected Repo Channels</span><button type="button" class="fd-ghost-btn" id="psAllChBtn">Connect +</button></div>' +
+            '<div class="ps-shelf">' + channels.map(function (ch, ci) {
+              return '<article class="ch-card" data-home-ch="' + ci + '">' +
+                '<div class="ch-card-top">' +
+                  '<div class="ch-card-ico">' + RKExplore.channelIconHtml(ch) + "</div>" +
+                  '<div style="min-width:0;flex:1;">' +
+                    '<div class="ch-card-name">' + RKUI.escapeHtml(ch.name) + "</div>" +
+                    '<div class="ch-card-slug">' + RKUI.escapeHtml(ch.slug) + "</div>" +
+                  "</div>" +
+                "</div>" +
+                '<div class="ch-card-desc">' + RKUI.escapeHtml(ch.description || "GitHub release & open-source channel") + "</div>" +
+                '<div class="ch-card-foot">' +
+                  '<span class="pill-badge ' + (ch.official ? "ok" : "cobalt") + '">' + (ch.official ? "Official" : "Connected") + "</span>" +
+                  '<span class="card-sub">' + RKUI.escapeHtml(ch.category || "Repo") + "</span>" +
+                "</div>" +
+              "</article>";
+            }).join("") + "</div>"
+          : "") +
         (games.length ? '<div class="ps-sec-title"><span>Top Games</span><span class="card-sub">' + games.length + ' games</span></div><div class="ps-shelf">' + shelfCards(games) + "</div>" : "") +
-        (appsList.length ? '<div class="ps-sec-title"><span>Apps & Tools</span><span class="card-sub">' + appsList.length + ' apps</span></div><div class="ps-shelf">' + shelfCards(appsList.slice(0, 12)) + "</div>" : "") +
+        (appsList.length ? '<div class="ps-sec-title"><span>Apps &amp; Dev Tools</span><span class="card-sub">' + appsList.length + ' apps</span></div><div class="ps-shelf">' + shelfCards(appsList.slice(0, 12)) + "</div>" : "") +
         (mvnPkgs.length
           ? '<div class="ps-sec-title"><span>Maven Libraries</span><button type="button" class="fd-ghost-btn" id="psAllMavenBtn">See All</button></div>' +
             '<div class="ps-shelf">' + mvnPkgs.map(function (p) {
@@ -441,16 +490,24 @@
             }).join("") + "</div>"
           : "") +
         '<div class="ps-gh-banner" id="psOpenGhBtn">' +
-          '<div style="min-width:0;flex:1;"><div class="fd-row-title">Search Live GitHub APKs & Games</div><div class="card-sub">Download thousands of open-source Android apps directly</div></div>' +
-          '<span class="fd-get-btn">Explore</span>' +
+          '<div style="min-width:0;flex:1;"><div class="fd-row-title">Connect GitHub Repos &amp; Open-Source APKs</div><div class="card-sub">Join channels, browse live releases, and install directly</div></div>' +
+          '<span class="fd-get-btn">Channels</span>' +
         "</div>" +
         '<div class="ps-sec-title"><span>Top Charts</span></div>';
 
       wireStoreActions(heroSlot);
+      const chAll = heroSlot.querySelector("#psAllChBtn");
+      if (chAll) chAll.addEventListener("click", function () { switchTab("explore"); RKExplore.setMode("channels"); });
+      heroSlot.querySelectorAll("[data-home-ch]").forEach(function (card) {
+        card.addEventListener("click", function () {
+          const ch = channels[Number(card.getAttribute("data-home-ch"))];
+          if (ch) RKExplore.openRepoModal(ch);
+        });
+      });
       const mvnAll = heroSlot.querySelector("#psAllMavenBtn");
       if (mvnAll) mvnAll.addEventListener("click", function () { switchTab("maven"); });
       const ghBan = heroSlot.querySelector("#psOpenGhBtn");
-      if (ghBan) ghBan.addEventListener("click", function () { switchTab("explore"); });
+      if (ghBan) ghBan.addEventListener("click", function () { switchTab("explore"); RKExplore.setMode("github"); });
       heroSlot.querySelectorAll("[data-ps-mvn]").forEach(function (card) {
         card.addEventListener("click", function () {
           const pkg = RKMaven.getPackages().find(function (x) { return x.id === card.getAttribute("data-ps-mvn"); });
@@ -537,6 +594,9 @@
     const isOwner = isOwnerActive();
     const u = RKCloud.getUser();
     const canEdit = isOwner || Boolean(u && app.source === "cloud" && u.uid === app.authorUid);
+    const repoSlug = RKExplore.parseRepoSlug(app.githubRepo || "");
+    const isPrimxPkg = repoSlug.toLowerCase() === "rahulvloger202-max/primx-packages";
+    let chJoined = repoSlug ? RKExplore.isChannelConnected(repoSlug) : false;
     let starred = RKCloud.hasStarred(app.id);
 
     setUrlAppParam(app.id);
@@ -582,6 +642,28 @@
         : "") +
       (app.description ? '<div class="det-sec-title">About this app</div><p style="color:var(--text);font-size:0.9rem;line-height:1.5;">' + RKUI.escapeHtml(app.description) + "</p>" : "") +
       (app.changelog ? '<div class="det-sec-title">What\'s new</div><p style="color:var(--muted);font-size:0.84rem;line-height:1.45;">' + RKUI.escapeHtml(app.changelog) + "</p>" : "") +
+      (isPrimxPkg
+        ? '<div class="det-sec-title">PrimX Native APT Setup (com.primx)</div>' +
+          '<div class="sub-card">' +
+            '<div class="card-sub">Run inside PrimX-IDE Native Terminal (pxp$) to enable apt-arm64:</div>' +
+            '<pre class="code-box">' + RKUI.escapeHtml(RKExplore.PRIMX_APT_CMD) + "</pre>" +
+            '<button type="button" class="btn btn-primary btn-sm" id="detCpPrimxApt">' + RKIcons.get("terminal") + "<span>Copy APT Command</span></button>" +
+          "</div>"
+        : "") +
+      (repoSlug
+        ? '<div class="det-sec-title">Connected GitHub Repository</div>' +
+          '<div class="gh-repo-card">' +
+            '<div class="dl-head">' +
+              '<div style="min-width:0;flex:1;"><strong class="mono">' + RKUI.escapeHtml(repoSlug) + '</strong><div class="gh-stat-row" id="detGhStats" style="margin-top:4px;"><span class="gh-stat-pill">' + RKIcons.get("repo") + "<span>Loading stats...</span></span></div></div>" +
+              '<button type="button" class="fd-get-btn' + (chJoined ? " joined" : "") + '" id="detChJoinBtn">' + RKIcons.get(chJoined ? "check" : "plus") + "<span>" + (chJoined ? "Connected" : "Connect") + "</span></button>" +
+            "</div>" +
+            '<div class="card-actions">' +
+              '<button type="button" class="btn btn-primary btn-sm btn-grow" id="detOpenChBtn">' + RKIcons.get("package") + "<span>Releases &amp; Files</span></button>" +
+              '<a class="btn btn-secondary btn-sm" href="https://github.com/' + RKUI.escapeHtml(repoSlug) + '" target="_blank" rel="noopener noreferrer">' + RKIcons.get("external") + "<span>GitHub</span></a>" +
+            "</div>" +
+          "</div>" +
+          '<details class="ps-dev-more" id="detReadmeWrap"><summary><span>Live README.md</span><span class="card-sub">Tap to read</span></summary><div id="detReadmeSlot" class="readme-box"><div class="card-sub">Loading README.md...</div></div></details>'
+        : "") +
       '<div class="det-sec-title">Data safety</div>' +
       '<div class="ps-safety">' +
         '<div class="ps-safe-row">' + RKIcons.get("check") + "<span>" + (app.isOfficial ? "Verified Official RKStudio Release" : "Open-Source / Reviewed Developer Build") + "</span></div>" +
@@ -606,8 +688,66 @@
 
     fp.secondaryBtn.addEventListener("click", function () { shareApp(app); });
     fp.primaryBtn.addEventListener("click", function () {
-      startDownload({ name: app.name, version: app.version, url: dl, type: app.fileType || "APK", sizeText: app.size, sha256: app.sha256, cloudId: app.cloudId });
+      startDownload({ name: app.name, version: app.version, url: dl, type: app.fileType || "APK", sizeText: app.size, sha256: app.sha256, cloudId: app.cloudId, githubRepo: app.githubRepo });
     });
+
+    const primxAptBtn = fp.inner.querySelector("#detCpPrimxApt");
+    if (primxAptBtn) primxAptBtn.addEventListener("click", function () { RKUI.copyText(RKExplore.PRIMX_APT_CMD, "PrimX APT setup copied"); });
+
+    if (repoSlug) {
+      let liveBranch = "main";
+      RKExplore.fetchRepoInfo(repoSlug).then(function (info) {
+        liveBranch = info.branch || "main";
+        const st = fp.inner.querySelector("#detGhStats");
+        if (st) {
+          st.innerHTML =
+            '<span class="gh-stat-pill">' + RKIcons.get("star") + "<span>" + RKUI.escapeHtml(String(info.stars || 0)) + "</span></span>" +
+            '<span class="gh-stat-pill">' + RKIcons.get("repo") + "<span>" + RKUI.escapeHtml(String(info.forks || 0)) + "</span></span>" +
+            (info.language ? '<span class="gh-stat-pill">' + RKIcons.get("code") + "<span>" + RKUI.escapeHtml(info.language) + "</span></span>" : "");
+        }
+      }).catch(function () {});
+
+      const chBtn = fp.inner.querySelector("#detChJoinBtn");
+      if (chBtn) {
+        chBtn.addEventListener("click", async function () {
+          if (chJoined) {
+            if (RKExplore.disconnectChannel(repoSlug)) {
+              chJoined = false;
+              chBtn.classList.remove("joined");
+              chBtn.innerHTML = RKIcons.get("plus") + "<span>Connect</span>";
+              RKUI.toast("Channel removed", "warn");
+            } else {
+              RKUI.toast("Official channel stays connected", "ok");
+            }
+          } else {
+            chBtn.disabled = true;
+            try {
+              await RKExplore.connectChannel(repoSlug);
+              chJoined = true;
+              chBtn.classList.add("joined");
+              chBtn.innerHTML = RKIcons.get("check") + "<span>Connected</span>";
+              RKUI.toast("Connected channel!", "ok");
+            } catch (err) { RKUI.toast(err.message || "Connect failed", "danger"); }
+            finally { chBtn.disabled = false; }
+          }
+        });
+      }
+
+      const openChBtn = fp.inner.querySelector("#detOpenChBtn");
+      if (openChBtn) openChBtn.addEventListener("click", function () { RKExplore.openRepoModal(repoSlug); });
+
+      let rmLoaded = false;
+      const rmWrap = fp.inner.querySelector("#detReadmeWrap");
+      if (rmWrap) {
+        rmWrap.addEventListener("toggle", async function () {
+          if (!rmWrap.open || rmLoaded) return;
+          rmLoaded = true;
+          const slot = fp.inner.querySelector("#detReadmeSlot");
+          const md = await RKExplore.fetchRepoReadme(repoSlug);
+          slot.innerHTML = md ? RKExplore.renderMarkdownHtml(md, repoSlug, liveBranch) : '<div class="card-sub">No README.md found.</div>';
+        });
+      }
+    }
 
     const starBtn = fp.inner.querySelector("#detStarBtn");
     starBtn.addEventListener("click", async function () {
@@ -1023,11 +1163,17 @@
         '<pre id="apiHealthOut" class="code-box hidden"></pre>' +
       "</div>" +
       '<div class="sub-card">' +
+        '<strong>PrimX Native APT Repo (apt-arm64)</strong>' +
+        '<pre class="code-box">' + RKUI.escapeHtml(RKExplore.PRIMX_APT_CMD) + "</pre>" +
+        '<button type="button" class="btn btn-secondary btn-sm" id="cpPrimxAptModal">' + RKIcons.get("terminal") + "<span>Copy APT Setup</span></button>" +
+      "</div>" +
+      '<div class="sub-card">' +
         '<strong>Termux Upload Script</strong>' +
         '<pre class="code-box">' + RKUI.escapeHtml(cmd) + "</pre>" +
         '<button type="button" class="btn btn-secondary btn-sm" id="cpTermuxCmd">' + RKIcons.get("copy") + "<span>Copy Command</span></button>" +
       "</div>";
 
+    box.querySelector("#cpPrimxAptModal").addEventListener("click", function () { RKUI.copyText(RKExplore.PRIMX_APT_CMD, "PrimX APT setup copied"); });
     box.querySelector("#cpTermuxCmd").addEventListener("click", function () { RKUI.copyText(cmd, "Command copied"); });
     box.querySelector("#chkApiBtn").addEventListener("click", async function () {
       const out = box.querySelector("#apiHealthOut");
@@ -1151,7 +1297,8 @@
     RKMaven.wire();
     RKExplore.wire({
       onStartDownload: startDownload,
-      onQuickPublish: function (prefill) { RKStudioPanel.openPublishPage(getCtx(), prefill, RKGithub.loadConfig().connected); }
+      onQuickPublish: function (prefill) { RKStudioPanel.openPublishPage(getCtx(), prefill, RKGithub.loadConfig().connected); },
+      onChannelsChange: function () { renderStore(); }
     });
 
     rebuildMergedApps();
@@ -1231,17 +1378,6 @@
       b.addEventListener("click", function () { switchTab(b.getAttribute("data-tab")); });
     });
 
-    const catStrip = document.getElementById("storeCatStrip");
-    if (catStrip && !catStrip.querySelector('[data-cat="Games"]')) {
-      const gBtn = document.createElement("button");
-      gBtn.type = "button";
-      gBtn.className = "fd-chip";
-      gBtn.setAttribute("data-cat", "Games");
-      gBtn.textContent = "Games";
-      const firstChip = catStrip.querySelector(".fd-chip");
-      if (firstChip && firstChip.nextSibling) catStrip.insertBefore(gBtn, firstChip.nextSibling);
-      else catStrip.appendChild(gBtn);
-    }
     document.querySelectorAll("#storeCatStrip .fd-chip").forEach(function (b) {
       b.addEventListener("click", function () {
         document.querySelectorAll("#storeCatStrip .fd-chip").forEach(function (c) { c.classList.remove("active"); });
@@ -1249,11 +1385,6 @@
         state.category = b.getAttribute("data-cat") || "All";
         renderStore();
       });
-    });
-
-    ["fabSyncGhBtn", "fabApiBtn"].forEach(function (fid) {
-      const el = document.getElementById(fid);
-      if (el) el.style.display = "none";
     });
 
     const fabWrap = document.getElementById("fabWrap");
@@ -1266,6 +1397,8 @@
       bind("fabPublishBtn", function () { fabWrap.classList.remove("open"); RKStudioPanel.openPublishPage(getCtx(), null, false); });
       bind("fabModBtn", function () { fabWrap.classList.remove("open"); openModerationPage(); });
       bind("fabManageBtn", function () { fabWrap.classList.remove("open"); openManagePublishedPage(); });
+      bind("fabSyncGhBtn", function () { fabWrap.classList.remove("open"); openImportGitHubModal(); });
+      bind("fabApiBtn", function () { fabWrap.classList.remove("open"); openApiAndTermuxModal(); });
       bind("fabLockBtn", function () { fabWrap.classList.remove("open"); lockOwnerMode(); });
     }
     const updSync = document.getElementById("updatesSyncBtn");
