@@ -1,25 +1,25 @@
-const CACHE_NAME = "rk-hub-v35";
+const CACHE_NAME = "rk-hub-v36";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
   "./manifest.json",
   "./assets/rkstudio-logo.jpg",
   "./assets/logo.svg",
-  "./css/rk2.css?v=35",
-  "./js/firebase-config.js?v=35",
-  "./js/icons.js?v=35",
-  "./js/ui.js?v=35",
-  "./js/media-tools.js?v=35",
-  "./js/downloader.js?v=35",
-  "./js/cloud-engine.js?v=35",
-  "./js/github-engine.js?v=35",
-  "./js/gh-explore.js?v=35",
-  "./js/maven.js?v=35",
-  "./js/studio-panel.js?v=35",
-  "./js/primx-pkgs.js?v=35",
-  "./js/omni-search.js?v=35",
-  "./js/hub-views.js?v=35",
-  "./js/store.js?v=35"
+  "./css/rk2.css?v=36",
+  "./js/firebase-config.js?v=36",
+  "./js/icons.js?v=36",
+  "./js/ui.js?v=36",
+  "./js/media-tools.js?v=36",
+  "./js/downloader.js?v=36",
+  "./js/cloud-engine.js?v=36",
+  "./js/github-engine.js?v=36",
+  "./js/gh-explore.js?v=36",
+  "./js/maven.js?v=36",
+  "./js/studio-panel.js?v=36",
+  "./js/primx-pkgs.js?v=36",
+  "./js/omni-search.js?v=36",
+  "./js/hub-views.js?v=36",
+  "./js/store.js?v=36"
 ];
 
 self.addEventListener("install", (ev) => {
