@@ -491,7 +491,7 @@ window.RKExplore = (function () {
       const ln = lines[i];
       if (/^```/.test(ln.trim())) {
         if (inCode) {
-          out.push('<pre class="code-box">' + RKUI.escapeHtml(codeBuf.join("\n")) + "</pre>");
+          out.push('<div class="rm-code-wrap"><button type="button" class="rm-copy-btn">Copy</button><pre class="code-box">' + RKUI.escapeHtml(codeBuf.join("\n")) + "</pre></div>");
           codeBuf = [];
           inCode = false;
         } else {
@@ -519,9 +519,19 @@ window.RKExplore = (function () {
       out.push("<div>" + inlineFmt(tr) + "</div>");
     }
     if (inCode && codeBuf.length) {
-      out.push('<pre class="code-box">' + RKUI.escapeHtml(codeBuf.join("\n")) + "</pre>");
+      out.push('<div class="rm-code-wrap"><button type="button" class="rm-copy-btn">Copy</button><pre class="code-box">' + RKUI.escapeHtml(codeBuf.join("\n")) + "</pre></div>");
     }
     return out.join("");
+  }
+
+  function wireReadmeCopy(root) {
+    if (!root) return;
+    root.querySelectorAll(".rm-copy-btn").forEach(function (b) {
+      b.addEventListener("click", function () {
+        const pre = b.parentElement && b.parentElement.querySelector("pre");
+        if (pre) RKUI.copyText(pre.textContent || "", "Code copied");
+      });
+    });
   }
 
   function channelIconHtml(ch) {
@@ -628,11 +638,13 @@ window.RKExplore = (function () {
         const slot = box.querySelector("#ghReadmeSlot");
         const md = await fetchRepoReadme(repo.fullName);
         slot.innerHTML = md ? renderMarkdownHtml(md, repo.fullName, repo.branch) : '<div class="card-sub">No README.md found in this repository.</div>';
+        wireReadmeCopy(slot);
       });
     }
 
     const relWrap = box.querySelector("#ghRelBody");
-    const rel = await fetchRepoRelease(repo.fullName);
+    const relsList = await fetchRepoReleasesList(repo.fullName);
+    let rel = relsList.find(function (r) { return Array.isArray(r.assets) && r.assets.length > 0; }) || relsList[0] || await fetchRepoRelease(repo.fullName);
     const assets = rel ? sortAssets(rel.assets) : [];
     const tag = (rel && rel.tag_name) ? String(rel.tag_name) : (repo.branch || "main");
     const srcZipUrl = "https://github.com/" + repo.fullName + "/archive/refs/heads/" + encodeURIComponent(repo.branch || "main") + ".zip";
@@ -641,7 +653,7 @@ window.RKExplore = (function () {
       relWrap.innerHTML =
         '<div class="det-sec-title">Release ' + RKUI.escapeHtml(tag) + " (" + assets.length + " files)</div>" +
         '<div class="ver-list">' +
-          assets.slice(0, 14).map(function (a, idx) {
+          assets.slice(0, 24).map(function (a, idx) {
             const meta = guessTypeAndCat(a.name, repo.name, repo.description);
             return (
               '<div class="ver-row">' +
@@ -993,6 +1005,7 @@ window.RKExplore = (function () {
     fetchRepoReadme: fetchRepoReadme,
     resolveDirectAsset: resolveDirectAsset,
     renderMarkdownHtml: renderMarkdownHtml,
+    wireReadmeCopy: wireReadmeCopy,
     channelIconHtml: channelIconHtml,
     openRepoModal: openRepoModal
   };
