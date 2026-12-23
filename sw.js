@@ -1,49 +1,96 @@
-const CACHE_NAME = "rk-hub-v37";
+const CACHE_NAME = "rk-hub-v38";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
   "./manifest.json",
   "./assets/rk-logo.svg",
-  "./assets/logo.svg",
-  "./css/rk2.css?v=37",
-  "./js/firebase-config.js?v=37",
-  "./js/icons.js?v=37",
-  "./js/ui.js?v=37",
-  "./js/media-tools.js?v=37",
-  "./js/downloader.js?v=37",
-  "./js/cloud-engine.js?v=37",
-  "./js/github-engine.js?v=37",
-  "./js/gh-explore.js?v=37",
-  "./js/maven.js?v=37",
-  "./js/studio-panel.js?v=37",
-  "./js/primx-pkgs.js?v=37",
-  "./js/omni-search.js?v=37",
-  "./js/hub-views.js?v=37",
-  "./js/store.js?v=37"
+  "./assets/rk-logo.svg?v=38",
+  "./css/rk2.css?v=38",
+  "./js/firebase-config.js?v=38",
+  "./js/icons.js?v=38",
+  "./js/ui.js?v=38",
+  "./js/media-tools.js?v=38",
+  "./js/downloader.js?v=38",
+  "./js/cloud-engine.js?v=38",
+  "./js/github-engine.js?v=38",
+  "./js/gh-explore.js?v=38",
+  "./js/maven.js?v=38",
+  "./js/studio-panel.js?v=38",
+  "./js/primx-pkgs.js?v=38",
+  "./js/omni-search.js?v=38",
+  "./js/hub-views.js?v=38",
+  "./js/store.js?v=38",
+  "./data/catalog.json",
+  "./data/maven-catalog.json"
 ];
 
 self.addEventListener("install", (ev) => {
-  ev.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(SHELL_ASSETS)).catch(() => {}));
+  ev.waitUntil(
+    caches.open(CACHE_NAME).then((c) => Promise.allSettled(SHELL_ASSETS.map((u) => c.add(u)))).catch(() => {})
+  );
   self.skipWaiting();
 });
 
 self.addEventListener("activate", (ev) => {
-  ev.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))));
+  ev.waitUntil(
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+  );
   self.clients.claim();
 });
+
+function fetchWithTimeout(req, ms) {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error("timeout")), ms);
+    fetch(req).then((r) => { clearTimeout(t); resolve(r); }, (e) => { clearTimeout(t); reject(e); });
+  });
+}
 
 self.addEventListener("fetch", (ev) => {
   const req = ev.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+
+  // Data JSON: quick network (3.5s) then instant cache fallback
+  if (url.pathname.indexOf("/data/") !== -1 && url.pathname.endsWith(".json")) {
+    const cleanKey = new Request(url.origin + url.pathname);
+    ev.respondWith(
+      fetchWithTimeout(req, 3500).then((res) => {
+        if (res && res.status === 200) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(cleanKey, copy)).catch(() => {});
+        }
+        return res;
+      }).catch(() => caches.match(cleanKey, { ignoreSearch: true }))
+    );
+    return;
+  }
+
+  // HTML navigation: fast 2.5s network with instant cache fallback
+  if (req.mode === "navigate" || url.pathname.endsWith("/") || url.pathname.endsWith("/index.html")) {
+    ev.respondWith(
+      fetchWithTimeout(req, 2500).then((res) => {
+        if (res && res.status === 200) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
+        }
+        return res;
+      }).catch(() => caches.match(req, { ignoreSearch: true }).then((m) => m || caches.match("./index.html")))
+    );
+    return;
+  }
+
+  // Versioned Shell Assets (CSS/JS/SVG): Instant Cache-First + silent revalidate
   ev.respondWith(
-    fetch(req, { cache: "no-cache" }).then((res) => {
-      if (res && res.status === 200 && !url.searchParams.has("t")) {
-        const copy = res.clone();
-        caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
-      }
-      return res;
-    }).catch(() => caches.match(req))
+    caches.match(req).then((hit) => {
+      if (hit) return hit;
+      return fetch(req).then((res) => {
+        if (res && res.status === 200) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
+        }
+        return res;
+      }).catch(() => caches.match(url.origin + url.pathname, { ignoreSearch: true }));
+    })
   );
 });
