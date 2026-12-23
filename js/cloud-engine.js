@@ -19,6 +19,31 @@ window.RKCloud = (function () {
   let db = null;
   let currentUser = null;
   let listeners = [];
+  let sdkPromise = null;
+
+  function loadScript(src) {
+    return new Promise(function (resolve, reject) {
+      const el = document.createElement("script");
+      el.src = src;
+      el.async = true;
+      el.onload = function () { resolve(true); };
+      el.onerror = function () { reject(new Error("SDK load failed")); };
+      document.head.appendChild(el);
+    });
+  }
+
+  function ensureSdk() {
+    if (ready) return Promise.resolve(true);
+    if (typeof firebase !== "undefined") return Promise.resolve(init());
+    if (navigator.onLine === false) return Promise.resolve(false);
+    if (sdkPromise) return sdkPromise;
+    const base = "https://www.gstatic.com/firebasejs/10.12.2/";
+    sdkPromise = loadScript(base + "firebase-app-compat.js")
+      .then(function () { return Promise.all([loadScript(base + "firebase-auth-compat.js"), loadScript(base + "firebase-firestore-compat.js")]); })
+      .then(function () { return init(); })
+      .catch(function () { sdkPromise = null; return false; });
+    return sdkPromise;
+  }
 
   function isAdminEmail(email) {
     return Boolean(email && ADMIN_EMAILS.indexOf(String(email).toLowerCase().trim()) !== -1);
@@ -146,6 +171,7 @@ window.RKCloud = (function () {
   }
 
   async function signIn(email, password) {
+    if (!isReady()) await ensureSdk();
     if (!isReady()) throw new Error("Cloud auth is still loading. Check internet and retry.");
     const cred = await auth.signInWithEmailAndPassword(String(email || "").trim(), String(password || ""));
     currentUser = mapUser(cred.user);
@@ -154,6 +180,7 @@ window.RKCloud = (function () {
   }
 
   async function signUp(name, email, password) {
+    if (!isReady()) await ensureSdk();
     if (!isReady()) throw new Error("Cloud auth is still loading. Check internet and retry.");
     const cred = await auth.createUserWithEmailAndPassword(String(email || "").trim(), String(password || ""));
     if (name && cred.user && cred.user.updateProfile) {
@@ -168,6 +195,7 @@ window.RKCloud = (function () {
   }
 
   async function signInWithGoogle() {
+    if (!isReady()) await ensureSdk();
     if (!isReady()) throw new Error("Cloud auth is still loading.");
     const provider = new firebase.auth.GoogleAuthProvider();
     try {
@@ -186,6 +214,7 @@ window.RKCloud = (function () {
   }
 
   async function sendPasswordReset(email) {
+    if (!isReady()) await ensureSdk();
     if (!isReady()) throw new Error("Cloud auth is unavailable.");
     const clean = String(email || "").trim();
     if (!clean) throw new Error("Enter your email address.");
@@ -248,7 +277,7 @@ window.RKCloud = (function () {
   }
 
   async function fetchCloudApps(includeAllForAdmin) {
-    if (!isReady()) return [];
+    if (!isReady() && !(await ensureSdk())) return [];
     const list = [];
     const seen = new Set();
 
@@ -433,6 +462,7 @@ window.RKCloud = (function () {
 
   let lastWarmPing = 0;
   function warmUpMasterApi() {
+    if (navigator.onLine === false) return;
     const now = Date.now();
     if (now - lastWarmPing < 240000) return;
     lastWarmPing = now;
@@ -594,6 +624,7 @@ window.RKCloud = (function () {
     MASTER_API: MASTER_API,
     MAX_CLOUD_BYTES: MAX_CLOUD_BYTES,
     init: init,
+    ensureSdk: ensureSdk,
     isReady: isReady,
     onAuthChange: onAuthChange,
     getUser: getUser,
