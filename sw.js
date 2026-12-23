@@ -3,7 +3,7 @@ const SHELL_ASSETS = [
   "./",
   "./index.html",
   "./manifest.json",
-  "./assets/rkstudio-logo.jpg",
+  "./assets/rk-logo.svg",
   "./assets/logo.svg",
   "./css/rk2.css?v=37",
   "./js/firebase-config.js?v=37",
