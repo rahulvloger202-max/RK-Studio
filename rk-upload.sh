@@ -93,9 +93,9 @@ PUB_URL="$(printf "%s" "$PUB_JSON" | sed -n 's/.*"browser_download_url":[[:space
 CATALOG="$SCRIPT_DIR/data/catalog.json"
 if [ -f "$CATALOG" ] && command -v python3 >/dev/null 2>&1; then
   echo "[3/4] Updating data/catalog.json (python3)..."
-  python3 - "$CATALOG" "$APP_NAME" "$APP_VER" "$APP_CAT" "$FILE_TYPE" "$SIZE_MB" "$SHA256" "$DL_URL" <<'PY'
+  python3 - "$CATALOG" "$APP_NAME" "$APP_VER" "$APP_CAT" "$FILE_TYPE" "$SIZE_MB" "$SHA256" "$DL_URL" "$OWNER/$REPO" <<'PY'
 import json, re, sys, datetime
-path, name, ver, cat, ftype, size, sha, url = sys.argv[1:9]
+path, name, ver, cat, ftype, size, sha, url, gh_slug = sys.argv[1:10]
 now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 try:
     with open(path, "r", encoding="utf-8") as f:
@@ -122,7 +122,7 @@ entry = {
     "screenshots": prev.get("screenshots", []) if prev else [],
     "sha256": sha,
     "downloadUrl": url,
-    "githubRepo": prev.get("githubRepo", f"{OWNER}/{REPO}") if prev else "",
+    "githubRepo": prev.get("githubRepo", gh_slug) if prev else gh_slug,
     "description": prev.get("description", f"{name} ({ftype}) hosted on RKStudio.") if prev else f"{name} ({ftype}) hosted on RKStudio.",
     "changelog": f"Uploaded {ver} ({size}) via rk-upload.sh",
     "updatedAt": now,
