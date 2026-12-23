@@ -14,7 +14,7 @@
   <link rel="icon" type="image/jpeg" href="./assets/rkstudio-logo.jpg" />
   <link rel="apple-touch-icon" href="./assets/rkstudio-logo.jpg" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./css/fdroid.css?v=32" />
+  <link rel="stylesheet" href="./css/fdroid.css?v=33" />
 </head>
 <body>
   <div id="toastRoot" class="toast-stack" aria-live="polite"></div>
@@ -47,6 +47,7 @@
   </header>
 
   <main class="fd-wrap fd-main">
+    <div id="omniSearchPanel" class="omni-panel hidden"></div>
     <!-- APPS -->
     <section id="panel-store" class="tab-panel active">
       <div class="fd-chips" id="storeCatStrip">
@@ -160,6 +161,8 @@
     </section>
   </main>
 
+  <div id="pxCartBar" class="px-cart-bar hidden"></div>
+
   <nav class="fd-bottom-nav" aria-label="Navigation">
     <button type="button" class="fd-nav-btn active" data-tab="store">
       <span class="fd-nav-pill"><span class="fd-nav-ico" data-ico="apps"></span></span>
@@ -223,18 +226,19 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 
-  <script src="./js/firebase-config.js?v=32"></script>
-  <script src="./js/icons.js?v=32"></script>
-  <script src="./js/ui.js?v=32"></script>
-  <script src="./js/media-tools.js?v=32"></script>
-  <script src="./js/downloader.js?v=32"></script>
-  <script src="./js/cloud-engine.js?v=32"></script>
-  <script src="./js/github-engine.js?v=32"></script>
-  <script src="./js/gh-explore.js?v=32"></script>
-  <script src="./js/maven.js?v=32"></script>
-  <script src="./js/studio-panel.js?v=32"></script>
-  <script src="./js/primx-pkgs.js?v=32"></script>
-  <script src="./js/store.js?v=32"></script>
+  <script src="./js/firebase-config.js?v=33"></script>
+  <script src="./js/icons.js?v=33"></script>
+  <script src="./js/ui.js?v=33"></script>
+  <script src="./js/media-tools.js?v=33"></script>
+  <script src="./js/downloader.js?v=33"></script>
+  <script src="./js/cloud-engine.js?v=33"></script>
+  <script src="./js/github-engine.js?v=33"></script>
+  <script src="./js/gh-explore.js?v=33"></script>
+  <script src="./js/maven.js?v=33"></script>
+  <script src="./js/studio-panel.js?v=33"></script>
+  <script src="./js/primx-pkgs.js?v=33"></script>
+  <script src="./js/omni-search.js?v=33"></script>
+  <script src="./js/store.js?v=33"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", function () {
