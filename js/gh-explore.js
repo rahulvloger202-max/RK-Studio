@@ -339,6 +339,22 @@ window.RKExplore = (function () {
     paintRelease();
   }
 
+
+  function renderApkMirrors(queryText) {
+    const q = encodeURIComponent(String(queryText || "android apk").trim());
+    const sites = [
+      { name: "F-Droid", sub: "Open-source APKs", url: "https://search.f-droid.org/?q=" + q },
+      { name: "APKMirror", sub: "Verified APK bundles", url: "https://www.apkmirror.com/?post_type=app_release&searchtype=apk&s=" + q },
+      { name: "APKPure", sub: "Games & APKs", url: "https://apkpure.com/search?q=" + q },
+      { name: "Uptodown", sub: "Games & tools", url: "https://en.uptodown.com/android/search/" + q },
+      { name: "GitHub Releases", sub: "OSS APKs", url: "https://github.com/search?q=" + q + "&type=repositories" }
+    ];
+    return '<div class="sub-card"><strong>APK &amp; Game Sources</strong><div class="card-sub">Open search directly on external APK directories:</div><div class="card-actions">' +
+      sites.map(function (it) {
+        return '<a class="btn btn-secondary btn-sm" href="' + it.url + '" target="_blank" rel="noopener noreferrer">' + it.name + '</a>';
+      }).join("") + '</div></div>';
+  }
+
   function renderFeedCard(r, idx, prefix) {
     const lc = LANG_COLORS[r.language] || "#64748b", joined = isChannelConnected(r.slug || r.fullName);
     return '<article class="gh-feed-card" data-' + prefix + '-open="' + idx + '">' +
@@ -413,9 +429,9 @@ window.RKExplore = (function () {
         return { slug: String(it.full_name || ""), fullName: String(it.full_name || ""), name: String(it.name || "repo"), owner: String((it.owner && it.owner.login) || ""), avatar: String((it.owner && it.owner.avatar_url) || ""), description: String(it.description || ""), stars: Number(it.stargazers_count || 0), forks: Number(it.forks_count || 0), language: String(it.language || ""), branch: String(it.default_branch || "main"), htmlUrl: String(it.html_url || "") };
       });
       searchCache.set(q, items);
-      grid.innerHTML = items.length ? items.map(function (r, i) { return renderFeedCard(r, i, "gh"); }).join("") : '<div class="empty-box">No GitHub repositories found.</div>';
+      grid.innerHTML = renderApkMirrors(q) + (items.length ? items.map(function (r, i) { return renderFeedCard(r, i, "gh"); }).join("") : '<div class="empty-box">No GitHub repos matched. Use APK sources above.</div>');
       bindFeed(grid, items, "gh");
-    } catch (err) { if (grid) grid.innerHTML = '<div class="empty-box">' + RKUI.escapeHtml(err.message || "Network error") + '</div>'; }
+    } catch (err) { if (grid) grid.innerHTML = renderApkMirrors(q) + '<div class="empty-box">' + RKUI.escapeHtml(err.message || "Network error") + '</div>'; }
   }
 
   function wire(opts) {
