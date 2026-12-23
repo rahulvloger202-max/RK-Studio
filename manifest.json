@@ -4,8 +4,8 @@
   "description": "RKStudio \u2014 Android APKs, developer tools, GitHub releases, and Maven packages.",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#0A1931",
-  "theme_color": "#0A1931",
+  "background_color": "#090d14",
+  "theme_color": "#090d14",
   "icons": [
     {
       "src": "assets/rk-logo.svg",
