@@ -534,7 +534,7 @@ window.RKExplore = (function () {
 
   async function openRepoModal(repoOrSlug) {
     let repo = typeof repoOrSlug === "string"
-      ? { slug: parseRepoSlug(repoOrSlug), fullName: parseRepoSlug(repoOrSlug), name: parseRepoSlug(repoOrSlug).split("/")[1] || repoOrSlug, owner: parseRepoSlug(repoOrSlug).split("/")[0] || "", avatar: "", description: "", stars: 0, forks: 0, language: "", branch: "main", htmlUrl: "[https://github.com/](https://github.com/)" + parseRepoSlug(repoOrSlug) }
+      ? { slug: parseRepoSlug(repoOrSlug), fullName: parseRepoSlug(repoOrSlug), name: parseRepoSlug(repoOrSlug).split("/")[1] || repoOrSlug, owner: parseRepoSlug(repoOrSlug).split("/")[0] || "", avatar: "", description: "", stars: 0, forks: 0, language: "", branch: "main", htmlUrl: "https://github.com/" + parseRepoSlug(repoOrSlug) }
       : Object.assign({}, repoOrSlug);
     repo.fullName = parseRepoSlug(repo.fullName || repo.slug);
     repo.slug = repo.fullName;
@@ -568,7 +568,7 @@ window.RKExplore = (function () {
             '<strong>Native com.primx APT Repository (apt-arm64)</strong>' +
             '<div class="card-sub">Paste in PrimX-IDE Native terminal (pxp$) to install native packages:</div>' +
             '<pre class="code-box">' + RKUI.escapeHtml(PRIMX_APT_CMD) + "</pre>" +
-            '<button type="button" class="btn btn-primary btn-sm" id="ghCpPrimxApt">' + RKIcons.get("terminal") + "<span>Copy APT Setup Command</span></button>" +
+            '<div class="card-actions"><button type="button" class="btn btn-primary btn-sm btn-grow" id="ghBrowsePxBtn">' + RKIcons.get("package") + '<span>Browse All Packages</span></button><button type="button" class="btn btn-secondary btn-sm" id="ghCpPrimxApt">' + RKIcons.get("terminal") + "<span>Copy APT Setup</span></button></div>" +
           "</div>"
         : "") +
       '<div id="ghRelBody" class="form-stack"><div class="card-sub">Loading release assets...</div></div>' +
@@ -577,7 +577,9 @@ window.RKExplore = (function () {
     RKUI.openModal({ title: repo.name, content: box });
 
     const primxBtn = box.querySelector("#ghCpPrimxApt");
-    if (primxBtn) primxBtn.addEventListener("click", function () { RKUI.copyText(PRIMX_APT_CMD, "PrimX APT setup copied"); });
+    if (primxBtn) primxBtn.addEventListener("click", function () { RKUI.copyText(window.RKPrimxPkgs ? RKPrimxPkgs.buildAptSetupCmd() : PRIMX_APT_CMD, "PrimX APT setup copied"); });
+    const browsePxBtn = box.querySelector("#ghBrowsePxBtn");
+    if (browsePxBtn) browsePxBtn.addEventListener("click", function () { RKUI.closeModal(); const nav = document.querySelector('.fd-nav-btn[data-tab="explore"]'); if (nav) nav.click(); setMode("packages"); });
 
     const joinBtn = box.querySelector("#ghModJoinBtn");
     if (joinBtn) {
@@ -633,7 +635,7 @@ window.RKExplore = (function () {
     const rel = await fetchRepoRelease(repo.fullName);
     const assets = rel ? sortAssets(rel.assets) : [];
     const tag = (rel && rel.tag_name) ? String(rel.tag_name) : (repo.branch || "main");
-    const srcZipUrl = "[https://github.com/](https://github.com/)" + repo.fullName + "/archive/refs/heads/" + encodeURIComponent(repo.branch || "main") + ".zip";
+    const srcZipUrl = "https://github.com/" + repo.fullName + "/archive/refs/heads/" + encodeURIComponent(repo.branch || "main") + ".zip";
 
     if (assets.length) {
       relWrap.innerHTML =
@@ -850,18 +852,14 @@ window.RKExplore = (function () {
   }
 
   function setMode(mode) {
-    exploreMode = mode === "github" ? "github" : "channels";
-    const chPane = document.getElementById("ghChannelsPane");
-    const ghPane = document.getElementById("ghSearchPane");
+    exploreMode = (mode === "github" || mode === "packages") ? mode : "channels";
+    const chPane = document.getElementById("ghChannelsPane"), pxPane = document.getElementById("primxPkgsPane"), ghPane = document.getElementById("ghSearchPane");
     if (chPane) chPane.classList.toggle("hidden", exploreMode !== "channels");
+    if (pxPane) pxPane.classList.toggle("hidden", exploreMode !== "packages");
     if (ghPane) ghPane.classList.toggle("hidden", exploreMode !== "github");
-    document.querySelectorAll("#exploreModeTabs .seg-tab").forEach(function (b) {
-      b.classList.toggle("active", b.getAttribute("data-exm") === exploreMode);
-    });
-    if (exploreMode === "github" && !loadedSearchOnce) {
-      loadedSearchOnce = true;
-      search(currentQuery);
-    }
+    document.querySelectorAll("#exploreModeTabs .seg-tab").forEach(function (b) { b.classList.toggle("active", b.getAttribute("data-exm") === exploreMode); });
+    if (exploreMode === "packages" && window.RKPrimxPkgs) RKPrimxPkgs.ensureLoaded();
+    if (exploreMode === "github" && !loadedSearchOnce) { loadedSearchOnce = true; search(currentQuery); }
   }
 
   async function search(query) {
@@ -882,7 +880,7 @@ window.RKExplore = (function () {
     if (grid) grid.innerHTML = '<div class="empty-box">Searching GitHub...</div>';
 
     try {
-      const url = "[https://api.github.com/search/repositories?q=](https://api.github.com/search/repositories?q=)" + encodeURIComponent(q) + "&sort=stars&order=desc&per_page=14";
+      const url = "https://api.github.com/search/repositories?q=" + encodeURIComponent(q) + "&sort=stars&order=desc&per_page=14";
       const res = await fetch(url, { headers: authHeaders() });
       if (res.status === 403) {
         if (grid) grid.innerHTML = '<div class="empty-box">GitHub API rate limit hit. Wait 1 minute or unlock Studio for higher limits.</div>';
