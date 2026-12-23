@@ -355,6 +355,7 @@
   }
 
   function switchTab(tab) {
+    if (window.RKOmniSearch) RKOmniSearch.close();
     state.tab = tab;
     document.querySelectorAll(".tab-panel").forEach(function (p) { p.classList.remove("active"); });
     const target = document.getElementById("panel-" + tab);
@@ -415,7 +416,14 @@
     });
 
     if (!list.length) {
-      heroSlot.innerHTML = "";
+      const packs = window.RKPrimxPkgs && RKPrimxPkgs.getStarterPacks ? RKPrimxPkgs.getStarterPacks() : [];
+      const pulseHtml = '<div class="rk-pulse-bar">' +
+        '<button type="button" class="rk-pulse-item" data-pl="apps"><strong>' + list.length + '</strong><span>Apps</span></button>' +
+        '<button type="button" class="rk-pulse-item" data-pl="pkgs"><strong><i class="rk-pulse-dot"></i>' + (pxSum.total || "450") + '+</strong><span>Native .DEB</span></button>' +
+        '<button type="button" class="rk-pulse-item" data-pl="maven"><strong>' + RKMaven.getPackages().length + '</strong><span>Maven</span></button>' +
+        '<button type="button" class="rk-pulse-item" data-pl="channels"><strong>' + RKExplore.getChannels().length + '</strong><span>Channels</span></button></div>';
+      heroSlot.innerHTML =
+        pulseHtml + "";
       grid.innerHTML = '<div class="empty-box">No matching apps or games found.</div>';
       return;
     }
@@ -478,6 +486,9 @@
             }).join("") + "</div>"
           : "") +
         (pxSum.featured.length ? '<div class="ps-sec-title"><span>PrimX Native Packages (' + pxSum.total + '+)</span><button type="button" class="fd-ghost-btn" id="psAllPxBtn">Browse All</button></div><div class="ps-shelf">' + pxSum.featured.map(function (p, pi) { return '<article class="ps-card" data-ps-px="' + pi + '"><div class="ps-card-ico">' + RKIcons.generateAppLogo(p.n, p.c === "Compilers" ? "Compilers" : "Termux") + '</div><div class="ps-card-name">' + RKUI.escapeHtml(p.n) + '</div><div class="ps-card-dev">' + RKUI.escapeHtml(p.c || "Termux") + '</div><div class="ps-card-sub">' + RKUI.escapeHtml(RKUI.formatBytes(p.s || 0)) + "</div></article>"; }).join("") + "</div>" : "") +
+        (packs.length ? '<div class="ps-sec-title"><span>Developer Starter Packs</span><span class="card-sub">1-tap bundles</span></div><div class="ps-shelf">' + packs.map(function (pk, pki) {
+          return '<article class="rk-pack-card" data-ps-pack="' + pki + '"><div class="rk-pack-head"><div class="rk-pack-ico">' + RKIcons.generateAppLogo(pk.name, pk.cat) + '</div><div style="min-width:0;flex:1;"><div class="ch-card-name">' + RKUI.escapeHtml(pk.name) + '</div><div class="card-sub">' + pk.readyCount + '/' + pk.pkgs.length + ' live</div></div></div><div class="ch-card-desc">' + RKUI.escapeHtml(pk.desc) + '</div><div class="rk-pack-pills">' + pk.pkgs.slice(0, 4).map(function (n) { return '<span class="rk-pack-pill">' + RKUI.escapeHtml(n) + '</span>'; }).join("") + '</div></article>';
+        }).join("") + "</div>" : "") +
         (games.length ? '<div class="ps-sec-title"><span>Top Games</span><span class="card-sub">' + games.length + ' games</span></div><div class="ps-shelf">' + shelfCards(games) + "</div>" : "") +
         (appsList.length ? '<div class="ps-sec-title"><span>Apps &amp; Dev Tools</span><span class="card-sub">' + appsList.length + ' apps</span></div><div class="ps-shelf">' + shelfCards(appsList.slice(0, 12)) + "</div>" : "") +
         (mvnPkgs.length
@@ -507,6 +518,21 @@
         });
       });
       const pxAll = heroSlot.querySelector("#psAllPxBtn"); if (pxAll) pxAll.addEventListener("click", function () { switchTab("explore"); RKExplore.setMode("packages"); }); heroSlot.querySelectorAll("[data-ps-px]").forEach(function (card) { card.addEventListener("click", function () { const pkg = pxSum.featured[Number(card.getAttribute("data-ps-px"))]; if (pkg && window.RKPrimxPkgs) RKPrimxPkgs.openPackageModal(pkg); }); });
+      heroSlot.querySelectorAll("[data-pl]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          const t = b.getAttribute("data-pl");
+          if (t === "pkgs") { switchTab("explore"); RKExplore.setMode("packages"); }
+          else if (t === "maven") switchTab("maven");
+          else if (t === "channels") { switchTab("explore"); RKExplore.setMode("channels"); }
+          else { const g = document.getElementById("storeGrid"); if (g) g.scrollIntoView({ behavior: "smooth" }); }
+        });
+      });
+      heroSlot.querySelectorAll("[data-ps-pack]").forEach(function (card) {
+        card.addEventListener("click", function () {
+          const pk = packs[Number(card.getAttribute("data-ps-pack"))];
+          if (pk && window.RKPrimxPkgs) RKPrimxPkgs.openStarterPackModal(pk);
+        });
+      });
       const mvnAll = heroSlot.querySelector("#psAllMavenBtn");
       if (mvnAll) mvnAll.addEventListener("click", function () { switchTab("maven"); });
       const ghBan = heroSlot.querySelector("#psOpenGhBtn");
@@ -749,6 +775,7 @@
           const slot = fp.inner.querySelector("#detReadmeSlot");
           const md = await RKExplore.fetchRepoReadme(repoSlug);
           slot.innerHTML = md ? RKExplore.renderMarkdownHtml(md, repoSlug, liveBranch) : '<div class="card-sub">No README.md found.</div>';
+          if (RKExplore.wireReadmeCopy) RKExplore.wireReadmeCopy(slot);
         });
       }
     }
@@ -1306,6 +1333,7 @@
       onChannelsChange: function () { renderStore(); }
     });
     if (window.RKPrimxPkgs) RKPrimxPkgs.wire({ onStartDownload: startDownload, onUpdate: function () { renderStore(); } });
+    if (window.RKOmniSearch) RKOmniSearch.wire({ getApps: function () { return state.apps.slice(); }, openApp: openAppPage, startDownload: startDownload, switchTab: switchTab, iconHtml: iconHtml });
 
     rebuildMergedApps();
     renderStore();
@@ -1338,13 +1366,13 @@
       state.search = "";
       drawer.classList.add("hidden");
       renderStore();
-      RKMaven.setSearch(""); if (window.RKPrimxPkgs) RKPrimxPkgs.setSearch("");
+      RKMaven.setSearch(""); if (window.RKPrimxPkgs) RKPrimxPkgs.setSearch(""); if (window.RKOmniSearch) RKOmniSearch.close();
       renderUpdates();
     });
     searchIn.addEventListener("input", function () {
       state.search = searchIn.value;
       renderStore();
-      RKMaven.setSearch(state.search); if (window.RKPrimxPkgs) RKPrimxPkgs.setSearch(state.search);
+      RKMaven.setSearch(state.search); if (window.RKPrimxPkgs) RKPrimxPkgs.setSearch(state.search); if (window.RKOmniSearch) RKOmniSearch.query(state.search);
       renderUpdates();
     });
     searchIn.addEventListener("keydown", function (ev) {
