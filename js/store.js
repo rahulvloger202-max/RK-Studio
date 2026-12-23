@@ -21,7 +21,7 @@
       downloadUrl: "https://github.com/rahulvloger202-max/primx-packages/releases/tag/v1-native-arm64",
       githubRepo: "rahulvloger202-max/primx-packages",
       description: "100% Native com.primx arm64 Termux bootstrap (zero PRoot) and live apt-arm64 package repository.",
-      changelog: "198+ native com.primx Debian packages live in apt-arm64.", updatedAt: "2026-12-21T15:30:00Z", versions: []
+      changelog: "Auto-synced 24/7 native com.primx APT repository (452+ packages across apt-arm64 shards).", updatedAt: "2026-12-21T15:30:00Z", versions: []
     }
   ];
 
@@ -438,6 +438,7 @@
       const games = rows.filter(function (x) { return String(x.category).toLowerCase() === "games"; });
       const appsList = rows.filter(function (x) { return String(x.category).toLowerCase() !== "games"; });
       const channels = RKExplore.getChannels().slice(0, 10);
+      const pxSum = window.RKPrimxPkgs ? RKPrimxPkgs.getSummary() : { total: 0, featured: [] };
       const mvnPkgs = RKMaven.getPackages().slice(0, 10);
       const meta = formatMetaLine([hero.category, hero.version, hero.size, hero.downloads ? (hero.downloads + "+ installs") : ""]);
 
@@ -476,6 +477,7 @@
               "</article>";
             }).join("") + "</div>"
           : "") +
+        (pxSum.featured.length ? '<div class="ps-sec-title"><span>PrimX Native Packages (' + pxSum.total + '+)</span><button type="button" class="fd-ghost-btn" id="psAllPxBtn">Browse All</button></div><div class="ps-shelf">' + pxSum.featured.map(function (p, pi) { return '<article class="ps-card" data-ps-px="' + pi + '"><div class="ps-card-ico">' + RKIcons.generateAppLogo(p.n, p.c === "Compilers" ? "Compilers" : "Termux") + '</div><div class="ps-card-name">' + RKUI.escapeHtml(p.n) + '</div><div class="ps-card-dev">' + RKUI.escapeHtml(p.c || "Termux") + '</div><div class="ps-card-sub">' + RKUI.escapeHtml(RKUI.formatBytes(p.s || 0)) + "</div></article>"; }).join("") + "</div>" : "") +
         (games.length ? '<div class="ps-sec-title"><span>Top Games</span><span class="card-sub">' + games.length + ' games</span></div><div class="ps-shelf">' + shelfCards(games) + "</div>" : "") +
         (appsList.length ? '<div class="ps-sec-title"><span>Apps &amp; Dev Tools</span><span class="card-sub">' + appsList.length + ' apps</span></div><div class="ps-shelf">' + shelfCards(appsList.slice(0, 12)) + "</div>" : "") +
         (mvnPkgs.length
@@ -504,6 +506,7 @@
           if (ch) RKExplore.openRepoModal(ch);
         });
       });
+      const pxAll = heroSlot.querySelector("#psAllPxBtn"); if (pxAll) pxAll.addEventListener("click", function () { switchTab("explore"); RKExplore.setMode("packages"); }); heroSlot.querySelectorAll("[data-ps-px]").forEach(function (card) { card.addEventListener("click", function () { const pkg = pxSum.featured[Number(card.getAttribute("data-ps-px"))]; if (pkg && window.RKPrimxPkgs) RKPrimxPkgs.openPackageModal(pkg); }); });
       const mvnAll = heroSlot.querySelector("#psAllMavenBtn");
       if (mvnAll) mvnAll.addEventListener("click", function () { switchTab("maven"); });
       const ghBan = heroSlot.querySelector("#psOpenGhBtn");
@@ -647,7 +650,7 @@
           '<div class="sub-card">' +
             '<div class="card-sub">Run inside PrimX-IDE Native Terminal (pxp$) to enable apt-arm64:</div>' +
             '<pre class="code-box">' + RKUI.escapeHtml(RKExplore.PRIMX_APT_CMD) + "</pre>" +
-            '<button type="button" class="btn btn-primary btn-sm" id="detCpPrimxApt">' + RKIcons.get("terminal") + "<span>Copy APT Command</span></button>" +
+            '<div class="card-actions"><button type="button" class="btn btn-primary btn-sm btn-grow" id="detBrowsePxBtn">' + RKIcons.get("package") + '<span>Browse All Packages</span></button><button type="button" class="btn btn-secondary btn-sm" id="detCpPrimxApt">' + RKIcons.get("terminal") + "<span>Copy APT Setup</span></button></div>" +
           "</div>"
         : "") +
       (repoSlug
@@ -692,7 +695,8 @@
     });
 
     const primxAptBtn = fp.inner.querySelector("#detCpPrimxApt");
-    if (primxAptBtn) primxAptBtn.addEventListener("click", function () { RKUI.copyText(RKExplore.PRIMX_APT_CMD, "PrimX APT setup copied"); });
+    if (primxAptBtn) primxAptBtn.addEventListener("click", function () { RKUI.copyText(window.RKPrimxPkgs ? RKPrimxPkgs.buildAptSetupCmd() : RKExplore.PRIMX_APT_CMD, "PrimX APT setup copied"); });
+    const detBrowsePx = fp.inner.querySelector("#detBrowsePxBtn"); if (detBrowsePx) detBrowsePx.addEventListener("click", function () { fp.close(); switchTab("explore"); RKExplore.setMode("packages"); });
 
     if (repoSlug) {
       let liveBranch = "main";
@@ -1262,6 +1266,7 @@
     renderUpdates();
     tryOpenDeepLink();
     RKMaven.syncRemote(function () { renderUpdates(); });
+    if (window.RKPrimxPkgs) RKPrimxPkgs.sync(false);
   }
 
   function getCtx() {
@@ -1300,6 +1305,7 @@
       onQuickPublish: function (prefill) { RKStudioPanel.openPublishPage(getCtx(), prefill, RKGithub.loadConfig().connected); },
       onChannelsChange: function () { renderStore(); }
     });
+    if (window.RKPrimxPkgs) RKPrimxPkgs.wire({ onStartDownload: startDownload, onUpdate: function () { renderStore(); } });
 
     rebuildMergedApps();
     renderStore();
@@ -1332,13 +1338,13 @@
       state.search = "";
       drawer.classList.add("hidden");
       renderStore();
-      RKMaven.setSearch("");
+      RKMaven.setSearch(""); if (window.RKPrimxPkgs) RKPrimxPkgs.setSearch("");
       renderUpdates();
     });
     searchIn.addEventListener("input", function () {
       state.search = searchIn.value;
       renderStore();
-      RKMaven.setSearch(state.search);
+      RKMaven.setSearch(state.search); if (window.RKPrimxPkgs) RKPrimxPkgs.setSearch(state.search);
       renderUpdates();
     });
     searchIn.addEventListener("keydown", function (ev) {
