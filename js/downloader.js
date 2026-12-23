@@ -66,8 +66,9 @@ window.RKDownloader = (function () {
   }
 
   function isDownloadsTabOpen() {
-    const panel = document.getElementById("panel-downloads");
-    return Boolean(panel && panel.classList.contains("active"));
+    const panel = document.getElementById("panel-library");
+    const pane = document.getElementById("libDownloadsPane");
+    return Boolean(panel && panel.classList.contains("active") && pane && !pane.classList.contains("hidden"));
   }
 
   function updateBadge() {
