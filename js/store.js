@@ -68,7 +68,8 @@
   function iconHtml(app) {
     if (app.iconUrl === "builtin:primx") return RKIcons.primxOfficialLogo();
     const safe = safeMediaUrl(app.iconUrl);
-    return safe ? '<img src="' + RKUI.escapeHtml(safe) + '" alt="' + RKUI.escapeHtml(app.name) + '" loading="lazy" />' : RKIcons.generateAppLogo(app.name, app.category);
+    const fbCat = String(app.category || "Tools").replace(/'/g, "");
+    return safe ? '<img src="' + RKUI.escapeHtml(safe) + '" alt="' + RKUI.escapeHtml(app.name) + '" loading="lazy" onerror="this.onerror=null;if(window.RKIcons&&this.parentElement)this.parentElement.innerHTML=RKIcons.generateAppLogo(this.alt,\'' + fbCat + '\')" />' : RKIcons.generateAppLogo(app.name, app.category);
   }
 
   async function startDownload(item) {
@@ -222,6 +223,8 @@
       (app.description ? '<div class="det-sec-title">About</div><p style="font-size:0.9rem;">' + RKUI.escapeHtml(app.description) + '</p>' : '') +
       (app.changelog ? '<div class="det-sec-title">What\'s new</div><p class="card-sub">' + RKUI.escapeHtml(app.changelog) + '</p>' : '') +
       (repoSlug ? '<div class="sub-card"><div class="dl-head"><strong class="mono">' + RKUI.escapeHtml(repoSlug) + '</strong><button type="button" class="btn btn-primary btn-sm" id="detOpenRepo">Releases &amp; README</button></div></div>' : '') +
+      (Array.isArray(app.versions) && app.versions.length ? '<div class="det-sec-title">Older Versions</div><div class="ver-list">' + app.versions.slice(0, 6).map(function (v, vi) { return '<div class="ver-row"><div><strong>' + RKUI.escapeHtml(v.version || ('Release #' + (vi + 1))) + '</strong><div class="card-sub">' + RKUI.escapeHtml(formatMetaLine([v.size, RKUI.formatDate(v.updatedAt)])) + '</div></div><button type="button" class="fd-get-btn" data-ver-dl="' + vi + '">' + RKIcons.get('download') + '<span>Get</span></button></div>'; }).join('') + '</div>' : '') +
+      (dl ? '<div class="card-actions"><button type="button" class="btn btn-secondary btn-sm" id="detCopyCurl">' + RKIcons.get('terminal') + '<span>Copy Termux cURL</span></button>' + (app.sha256 ? '<button type="button" class="btn btn-secondary btn-sm" id="detCopySha">' + RKIcons.get('copy') + '<span>Copy SHA-256</span></button>' : '') + '</div>' : '') +
       '<div class="ps-safety"><div class="ps-safe-row">' + RKIcons.get("check") + '<span>' + (app.isOfficial ? "Verified Official RKStudio Release" : "Open-Source / Reviewed Developer Build") + '</span></div><div class="ps-safe-row">' + RKIcons.get("check") + '<span>Direct HTTPS install • Updated ' + RKUI.formatDate(app.updatedAt) + '</span></div></div>';
 
     fp.secondaryBtn.addEventListener("click", function () {
@@ -241,6 +244,11 @@
     if (ed) ed.addEventListener("click", function () { fp.close(); RKStudioPanel.openPublishPage(getCtx(), app, app.source === "github"); });
     const rp = fp.inner.querySelector("#detOpenRepo");
     if (rp) rp.addEventListener("click", function () { RKExplore.openRepoModal(repoSlug); });
+    fp.inner.querySelectorAll("[data-ver-dl]").forEach(function (b) { b.addEventListener("click", function () { const v = app.versions[Number(b.getAttribute("data-ver-dl"))]; if (v && v.downloadUrl) startDownload({ name: app.name, version: v.version, url: v.downloadUrl, type: app.fileType || "APK", sizeText: v.size }); }); });
+    const cpCurl = fp.inner.querySelector("#detCopyCurl");
+    if (cpCurl) cpCurl.addEventListener("click", function () { const fn = (dl.split("?")[0].split("/").pop() || (app.id + ".apk")); RKUI.copyText('curl -fSL -o "' + fn + '" "' + dl + '"', "Termux cURL copied"); });
+    const cpSha = fp.inner.querySelector("#detCopySha");
+    if (cpSha) cpSha.addEventListener("click", function () { RKUI.copyText(app.sha256, "SHA-256 copied"); });
     fp.inner.querySelectorAll("[data-ss]").forEach(function (b) { b.addEventListener("click", function () { RKMedia.openLightbox(shots, Number(b.getAttribute("data-ss"))); }); });
   }
 
@@ -308,7 +316,8 @@
 
   function syncThemeBtn() {
     const tb = document.getElementById("themeToggleBtn"); if (!tb) return;
-    tb.innerHTML = RKIcons.get(RKHubViews.getTheme() === "light" ? "moon" : "sun");
+    const eff = document.documentElement.getAttribute("data-theme") || "obsidian";
+    tb.innerHTML = RKIcons.get(eff === "light" ? "moon" : "sun");
   }
   function syncAccountBtn() {
     const b = document.getElementById("accountBtn"); if (!b) return;
@@ -359,17 +368,36 @@
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  async function syncAll() {
-    try { const r = await fetch("./data/catalog.json?t=" + Date.now(), { cache: "no-store" }); if (r.ok) { const d = await r.json(); if (Array.isArray(d.apps)) { state.ghApps = filterDeletedGuard(d.apps); saveCachedApps(state.ghApps); } } } catch (e) {}
-    try { state.cloudApps = await RKCloud.fetchCloudApps(isOwnerActive()); } catch (e) {}
+  function applySyncedState() {
     rebuildMergedApps(); syncChrome(); renderActiveView();
     if (!deepLinkHandled) {
       const id = new URLSearchParams(location.search).get("app");
       const hit = id && state.apps.find(function (x) { return x.id === id; });
       if (hit) { deepLinkHandled = true; openAppPage(hit); }
     }
-    RKMaven.syncRemote();
-    if (window.RKPrimxPkgs) RKPrimxPkgs.sync(false);
+  }
+
+  async function syncAll(forceRefresh) {
+    try {
+      const catUrl = (forceRefresh && navigator.onLine !== false) ? ("./data/catalog.json?t=" + Date.now()) : "./data/catalog.json";
+      const r = await fetch(catUrl, { cache: forceRefresh ? "no-store" : "default" });
+      if (r.ok) {
+        const d = await r.json();
+        if (Array.isArray(d.apps)) { state.ghApps = filterDeletedGuard(d.apps); saveCachedApps(state.ghApps); }
+      }
+    } catch (e) {}
+    applySyncedState();
+    if (navigator.onLine !== false) {
+      RKMaven.syncRemote();
+      if (window.RKPrimxPkgs && forceRefresh) RKPrimxPkgs.sync(false);
+      RKCloud.ensureSdk().then(function (ok) {
+        if (!ok) return;
+        return RKCloud.fetchCloudApps(isOwnerActive()).then(function (list) {
+          state.cloudApps = list;
+          applySyncedState();
+        });
+      }).catch(function () {});
+    }
   }
 
   function getCtx() {
@@ -379,7 +407,7 @@
       isValidHttpUrl: isValidHttpUrl, formatMetaLine: formatMetaLine,
       getAllApps: function () { return state.apps.slice(); }, getSavedIds: function () { return new Set(savedIds); },
       toggleSaved: toggleSaved, openApp: openAppPage, startDownload: startDownload,
-      refreshAll: syncAll, deleteApp: deleteApp, syncAccountBtn: syncAccountBtn, syncThemeBtn: syncThemeBtn,
+      refreshAll: function () { return syncAll(true); }, deleteApp: deleteApp, syncAccountBtn: syncAccountBtn, syncThemeBtn: syncThemeBtn,
       isOwnerActive: isOwnerActive, getPendingCount: function () { return state.cloudApps.filter(function (a) { return a.status === "pending"; }).length; },
       openOwnerUnlock: openOwnerUnlockModal, lockOwner: lockOwnerMode, openModeration: openModerationPage,
       openManage: openManagePage, openImportGh: function () { RKExplore.setMode("github"); switchTab("openworld"); }, openApiModal: openApiModal
@@ -423,7 +451,13 @@
     document.querySelectorAll("#storeCatStrip .fd-chip").forEach(function (b) { b.addEventListener("click", function () { document.querySelectorAll("#storeCatStrip .fd-chip").forEach(function (x) { x.classList.remove("active"); }); b.classList.add("active"); state.category = b.getAttribute("data-cat") || "All"; renderDiscover(); }); });
     document.querySelectorAll("#storeSortStrip .pick-chip").forEach(function (b) { b.addEventListener("click", function () { document.querySelectorAll("#storeSortStrip .pick-chip").forEach(function (x) { x.classList.remove("active"); }); b.classList.add("active"); state.sort = b.getAttribute("data-sort") || "latest"; renderDiscover(); }); });
 
-    RKCloud.warmUpMasterApi(); syncAll();
+    const offBar = document.getElementById("offlineBanner");
+    function syncNetBar() { if (offBar) offBar.classList.toggle("hidden", navigator.onLine !== false); }
+    syncNetBar();
+    window.addEventListener("offline", syncNetBar);
+    window.addEventListener("online", function () { syncNetBar(); syncAll(true); });
+    syncAll(false);
+    setTimeout(function () { RKCloud.warmUpMasterApi(); }, 3000);
   }
 
   init();
