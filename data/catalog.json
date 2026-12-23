@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T03:04:29Z",
+  "updatedAt": "2026-12-23T03:05:51Z",
   "apps": [
     {
       "name": "PrimX-IDE",
@@ -44,7 +44,7 @@
       "githubRepo": "rahulvloger202-max/primx-packages",
       "description": "100% Native com.primx Termux arm64 bootstrap (zero PRoot) and live apt-arm64 Debian package repository for PrimX-IDE.",
       "changelog": "Live auto-synced: 388 native com.primx packages across 1 shard(s) (apt-arm64).",
-      "updatedAt": "2026-12-23T03:04:29Z",
+      "updatedAt": "2026-12-23T03:05:51Z",
       "versions": []
     }
   ]
