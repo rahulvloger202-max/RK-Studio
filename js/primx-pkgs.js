@@ -12,7 +12,7 @@ window.RKPrimxPkgs = (function () {
     { id: "media-net", name: "Media & Network Kit", cat: "Networking", desc: "FFmpeg audio/video processing, aria2 & net diagnostics.", pkgs: ["ffmpeg", "aria2", "nmap", "socat", "dnsutils", "rclone"] }
   ];
 
-  const state = { packages: [], shards: ["apt-arm64"], updatedAt: "", category: "All", search: "", limit: PAGE_SIZE, loading: false, loaded: false };
+  const state = { packages: [], shards: ["apt-arm64"], updatedAt: "", syncedAt: 0, category: "All", search: "", limit: PAGE_SIZE, loading: false, loaded: false };
   let cart = loadCart(), callbacks = { onUpdate: null, onStartDownload: null, onCartChange: null };
 
   function loadCart() { try { return new Set(JSON.parse(localStorage.getItem(CART_KEY) || "[]")); } catch (e) { return new Set(); } }
@@ -20,12 +20,12 @@ window.RKPrimxPkgs = (function () {
   function loadCache() {
     try {
       const d = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
-      if (d && Array.isArray(d.packages) && d.packages.length) { state.packages = d.packages; state.shards = d.shards || ["apt-arm64"]; state.updatedAt = d.updatedAt || ""; state.loaded = true; }
+      if (d && Array.isArray(d.packages) && d.packages.length) { state.packages = d.packages; state.shards = d.shards || ["apt-arm64"]; state.updatedAt = d.updatedAt || ""; state.syncedAt = Number(d.syncedAt || 0); state.loaded = true; }
     } catch (e) {}
   }
-  function saveCache() { try { localStorage.setItem(CACHE_KEY, JSON.stringify({ updatedAt: state.updatedAt, shards: state.shards, packages: state.packages })); } catch (e) {} }
+  function saveCache() { try { localStorage.setItem(CACHE_KEY, JSON.stringify({ updatedAt: state.updatedAt, syncedAt: state.syncedAt, shards: state.shards, packages: state.packages })); } catch (e) {} }
   function buildAptSetupCmd() {
-    const lines = (state.shards.length ? state.shards : ["apt-arm64"]).map(function (sh) { return "deb [trusted=yes] [https://github.com/](https://github.com/)" + SRC_REPO + "/releases/download/" + sh + " ./"; });
+    const lines = (state.shards.length ? state.shards : ["apt-arm64"]).map(function (sh) { return "deb [trusted=yes] https://github.com/" + SRC_REPO + "/releases/download/" + sh + " ./"; });
     return 'printf "' + lines.join("\\n") + '\\n" > "$PREFIX/etc/apt/sources.list" && apt-get update';
   }
   function triggerDownload(pkg) {
@@ -94,14 +94,16 @@ window.RKPrimxPkgs = (function () {
 
   async function sync(forceToast) {
     if (state.loading) return;
+    if (!forceToast && state.packages.length && state.syncedAt && (Date.now() - state.syncedAt < 900000)) return;
     state.loading = true; renderHeader();
     if (!state.packages.length) { const g = document.getElementById("primxPkgsGrid"); if (g) g.innerHTML = skelHtml(); }
     try {
-      const r = await fetch("./data/primx-catalog.json?t=" + Date.now(), { cache: "no-store" });
+      const url = forceToast ? ("./data/primx-catalog.json?t=" + Date.now()) : "./data/primx-catalog.json";
+      const r = await fetch(url, { cache: forceToast ? "no-store" : "default" });
       if (r.ok) {
         const j = await r.json();
         if (Array.isArray(j.packages) && j.packages.length) {
-          state.packages = j.packages; state.shards = j.shards || ["apt-arm64"]; state.updatedAt = j.updatedAt || ""; state.loaded = true; saveCache();
+          state.packages = j.packages; state.shards = j.shards || ["apt-arm64"]; state.updatedAt = j.updatedAt || ""; state.syncedAt = Date.now(); state.loaded = true; saveCache();
           if (forceToast) RKUI.toast("Synced " + state.packages.length + " packages", "ok");
         }
       }
@@ -178,7 +180,7 @@ window.RKPrimxPkgs = (function () {
     const si = document.getElementById("pxPkgSearchIn"); if (si) si.addEventListener("input", function () { state.search = si.value; state.limit = PAGE_SIZE; render(); });
     const sb = document.getElementById("pxPkgSyncBtn"); if (sb) sb.addEventListener("click", function () { sync(true); });
     const ab = document.getElementById("pxPkgAptAllBtn"); if (ab) ab.addEventListener("click", function () { RKUI.copyText(buildAptSetupCmd(), "Multi-shard APT setup copied"); });
-    render(); renderKits(); renderCartBar(); sync(false);
+    render(); renderKits(); renderCartBar(); setTimeout(function () { if (!state.loaded) sync(false); }, 900);
   }
 
   return { wire: wire, sync: sync, download: triggerDownload, toggleCart: toggleCart, clearCart: clearCart, getCart: function () { return Array.from(cart); }, cartCommand: cartCommand, ensureLoaded: function () { if (!state.loaded && !state.loading) sync(false); render(); renderKits(); renderCartBar(); }, getSummary: getSummary, getStarterPacks: getStarterPacks, searchLocal: searchLocal, renderKits: renderKits, openPackageModal: openPackageModal, openStarterPackModal: openStarterPackModal, buildAptSetupCmd: buildAptSetupCmd, setSearch: function (q) { state.search = String(q || ""); state.limit = PAGE_SIZE; const i = document.getElementById("pxPkgSearchIn"); if (i && i.value !== state.search) i.value = state.search; render(); } };
