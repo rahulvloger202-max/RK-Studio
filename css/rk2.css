@@ -196,7 +196,7 @@ main.omni-open .tab-panel { display: none !important; }
 .fd-nav-dot { position: absolute; top: -2px; right: 6px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--orange); color: #fff; font-style: normal; font-size: 0.62rem; font-weight: 900; display: grid; place-items: center; }
 
 /* Theme Picker, Modals, FullPage, Forms, Reviews, README, Skeletons */
-.theme-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.theme-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .theme-card { padding: 10px 8px; border-radius: 14px; border: 2px solid var(--line); background: var(--surface); display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; }
 .theme-card.active { border-color: var(--accent); background: var(--accent-soft); }
 .theme-swatch { width: 34px; height: 34px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.22); }
