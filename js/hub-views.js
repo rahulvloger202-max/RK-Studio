@@ -211,8 +211,7 @@ window.RKHubViews = (function () {
       '<div class="sub-card"><strong>Data &amp; Offline Cache</strong><div class="card-sub">RKStudio 2.0 (v34) • Auto-syncs 24/7 with PrimX Native APT factory.</div>' +
         '<div class="card-actions"><button type="button" class="btn btn-secondary btn-grow" id="setSyncBtn">' + RKIcons.get("sync") + '<span>Refresh All Catalogs</span></button>' +
         '<button type="button" class="btn btn-secondary" id="setResetSw">Clear Cache</button></div></div>' +
-      '<div class="sub-card"><div class="dl-head"><div><strong>Owner Mode</strong><div class="card-sub">' + (isOwner ? "Unlocked — Owner tools active in Studio tab" : "Locked (for site admin)") + '</div></div>' +
-        '<button type="button" class="btn ' + (isOwner ? 'btn-danger' : 'btn-secondary') + ' btn-sm" id="setOwnBtn">' + (isOwner ? "Lock" : "Unlock") + '</button></div></div>';
+      '';
 
     wrap.querySelectorAll("[data-set-th]").forEach(function (b) {
       b.addEventListener("click", function () { applyTheme(b.getAttribute("data-set-th"), false); ctx.syncThemeBtn(); renderLibrarySettings(ctx); });
@@ -225,7 +224,7 @@ window.RKHubViews = (function () {
       RKUI.toast("Cache cleared — reloading...", "ok");
       setTimeout(function () { location.reload(); }, 600);
     });
-    wrap.querySelector("#setOwnBtn").addEventListener("click", function () { if (ctx.isOwnerActive()) { ctx.lockOwner(); renderLibrarySettings(ctx); } else ctx.openOwnerUnlock(); });
+    
   }
 
   return {
