@@ -3,25 +3,43 @@ window.RKHubViews = (function () {
 
   const THEME_KEY = "rk_hub_theme_v1";
   const THEMES = [
+    { id: "system", label: "System Auto", bg: "#090d14", accent: "#f6f8fc" },
     { id: "obsidian", label: "Obsidian Dark", bg: "#090d14", accent: "#3b82f6" },
     { id: "midnight", label: "Midnight Blue", bg: "#071226", accent: "#38bdf8" },
     { id: "light", label: "Clean Light", bg: "#f6f8fc", accent: "#1d4ed8" }
   ];
 
+  function resolveEffective(id) {
+    if (id === "system") {
+      const dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      return dark ? "obsidian" : "light";
+    }
+    return id === "dark" ? "obsidian" : id;
+  }
+
   function getTheme() {
-    const t = localStorage.getItem(THEME_KEY) || "obsidian";
-    return t === "dark" ? "obsidian" : (THEMES.some(function (x) { return x.id === t; }) ? t : "obsidian");
+    const t = localStorage.getItem(THEME_KEY) || "system";
+    return t === "dark" ? "obsidian" : (THEMES.some(function (x) { return x.id === t; }) ? t : "system");
   }
 
   function applyTheme(id, silent) {
-    const clean = id === "dark" ? "obsidian" : (THEMES.some(function (x) { return x.id === id; }) ? id : "obsidian");
-    document.documentElement.setAttribute("data-theme", clean);
+    const clean = id === "dark" ? "obsidian" : (THEMES.some(function (x) { return x.id === id; }) ? id : "system");
+    const eff = resolveEffective(clean);
+    document.documentElement.setAttribute("data-theme", eff);
     localStorage.setItem(THEME_KEY, clean);
     const meta = document.querySelector('meta[name="theme-color"]');
-    const obj = THEMES.find(function (x) { return x.id === clean; });
+    const obj = THEMES.find(function (x) { return x.id === eff; }) || THEMES[1];
     if (meta && obj) meta.setAttribute("content", obj.bg);
-    if (!silent && obj) RKUI.toast(obj.label, "ok");
+    const lbl = THEMES.find(function (x) { return x.id === clean; });
+    if (!silent && lbl) RKUI.toast(lbl.label, "ok");
     return clean;
+  }
+
+  if (window.matchMedia) {
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const onSys = function () { if (getTheme() === "system") applyTheme("system", true); };
+    if (mq.addEventListener) mq.addEventListener("change", onSys);
+    else if (mq.addListener) mq.addListener(onSys);
   }
 
   function cycleTheme() {
