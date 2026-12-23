@@ -240,13 +240,13 @@ window.RKExplore = (function () {
 
   function channelIconHtml(ch) {
     if (ch.avatar === "builtin:primx") return RKIcons.primxOfficialLogo();
-    if (ch.avatar && /^https?:\/\//i.test(ch.avatar)) return '<img src="' + RKUI.escapeHtml(ch.avatar) + '" alt="' + RKUI.escapeHtml(ch.name) + '" loading="lazy" />';
+    if (ch.avatar && /^https?:\/\//i.test(ch.avatar)) return '<img src="' + RKUI.escapeHtml(ch.avatar) + '" alt="' + RKUI.escapeHtml(ch.name) + '" loading="lazy" onerror="this.onerror=null;if(window.RKIcons&&this.parentElement)this.parentElement.innerHTML=RKIcons.generateAppLogo(this.alt,\'Open Source\')" />';
     return RKIcons.generateAppLogo(ch.name || ch.slug, ch.category || "Open Source");
   }
 
   async function openRepoModal(repoOrSlug) {
     let repo = typeof repoOrSlug === "string"
-      ? { slug: parseRepoSlug(repoOrSlug), fullName: parseRepoSlug(repoOrSlug), name: parseRepoSlug(repoOrSlug).split("/")[1] || repoOrSlug, owner: parseRepoSlug(repoOrSlug).split("/")[0] || "", avatar: "", description: "", stars: 0, forks: 0, language: "", branch: "main", htmlUrl: "[https://github.com/](https://github.com/)" + parseRepoSlug(repoOrSlug) }
+      ? { slug: parseRepoSlug(repoOrSlug), fullName: parseRepoSlug(repoOrSlug), name: parseRepoSlug(repoOrSlug).split("/")[1] || repoOrSlug, owner: parseRepoSlug(repoOrSlug).split("/")[0] || "", avatar: "", description: "", stars: 0, forks: 0, language: "", branch: "main", htmlUrl: "https://github.com/" + parseRepoSlug(repoOrSlug) }
       : Object.assign({}, repoOrSlug);
     repo.fullName = parseRepoSlug(repo.fullName || repo.slug); repo.slug = repo.fullName;
     if (!repo.fullName) { RKUI.toast("Invalid repository", "danger"); return; }
@@ -307,7 +307,7 @@ window.RKExplore = (function () {
     function paintRelease() {
       const wrap = box.querySelector("#ghRelPane"), rel = rels[activeRelIdx] || null, assets = rel ? sortAssets(rel.assets) : [];
       const tag = (rel && rel.tag_name) || repo.branch || "main";
-      const srcZip = "[https://github.com/](https://github.com/)" + repo.fullName + "/archive/refs/heads/" + encodeURIComponent(repo.branch || "main") + ".zip";
+      const srcZip = "https://github.com/" + repo.fullName + "/archive/refs/heads/" + encodeURIComponent(repo.branch || "main") + ".zip";
       const tagBar = rels.length > 1 ? '<div class="fd-chips" style="padding:0 0 4px;">' + rels.map(function (r, ri) { return '<button type="button" class="pick-chip' + (ri === activeRelIdx ? ' active' : '') + '" data-rtg="' + ri + '">' + RKUI.escapeHtml(r.tag_name || ("#" + (ri + 1))) + '</button>'; }).join("") + '</div>' : '';
 
       if (assets.length) {
@@ -419,10 +419,10 @@ window.RKExplore = (function () {
     currentQuery = q;
     const grid = document.getElementById("ghExploreGrid"), inp = document.getElementById("ghSearchIn");
     if (inp && inp.value.trim() !== q && q !== "android apk open source") inp.value = q;
-    if (searchCache.has(q)) { const l = searchCache.get(q); grid.innerHTML = l.map(function (r, i) { return renderFeedCard(r, i, "gh"); }).join(""); bindFeed(grid, l, "gh"); return; }
+    if (searchCache.has(q)) { const l = searchCache.get(q); grid.innerHTML = renderApkMirrors(q) + l.map(function (r, i) { return renderFeedCard(r, i, "gh"); }).join(""); bindFeed(grid, l, "gh"); return; }
     if (grid) grid.innerHTML = '<div class="rk-skel-list">' + [1,2,3].map(function () { return '<div class="rk-skel-row"><div class="rk-skel rk-skel-ico"></div><div class="rk-skel-lines"><div class="rk-skel rk-skel-l1"></div><div class="rk-skel rk-skel-l2"></div></div></div>'; }).join("") + '</div>';
     try {
-      const res = await fetch("[https://api.github.com/search/repositories?q=](https://api.github.com/search/repositories?q=)" + encodeURIComponent(q) + "&sort=stars&order=desc&per_page=14", { headers: authHeaders() });
+      const res = await fetch("https://api.github.com/search/repositories?q=" + encodeURIComponent(q) + "&sort=stars&order=desc&per_page=14", { headers: authHeaders() });
       if (res.status === 403) { grid.innerHTML = '<div class="empty-box">GitHub rate limit hit. Wait 1 minute or pin repos directly.</div>'; return; }
       const json = await res.json();
       const items = (Array.isArray(json.items) ? json.items : []).map(function (it) {
