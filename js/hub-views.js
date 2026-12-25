@@ -201,6 +201,7 @@ window.RKHubViews = (function () {
     const wrap = document.getElementById("libSettingsWrap");
     if (!wrap) return;
     const cur = getTheme(), u = RKCloud.getUser(), isOwner = ctx.isOwnerActive();
+    const linkedReposCnt = (window.RKExplore && RKExplore.getOwnerRepos) ? RKExplore.getOwnerRepos().length : 0;
     wrap.innerHTML =
       '<div class="sub-card"><strong>Appearance Theme</strong><div class="theme-grid">' +
         THEMES.map(function (t) {
@@ -208,7 +209,7 @@ window.RKHubViews = (function () {
         }).join("") + '</div></div>' +
       '<div class="sub-card"><div class="dl-head"><div><strong>Developer Account</strong><div class="card-sub">' + (u ? RKUI.escapeHtml(u.name + " • " + u.email) : "Not signed in (free browsing enabled)") + '</div></div>' +
         '<button type="button" class="btn btn-primary btn-sm" id="setAccBtn">' + (u ? "Open Hub" : "Sign In") + '</button></div></div>' +
-      '<div class="sub-card"><strong>Data &amp; Offline Cache</strong><div class="card-sub">RKStudio 2.0 (v39) • ' + (navigator.onLine === false ? "Offline (Cached)" : "Online") + ' • Fast Cache-First Engine.</div>' +
+      '<div class="sub-card"><strong>Data &amp; Offline Cache</strong><div class="card-sub">RKStudio 2.0 (v40) • ' + (navigator.onLine === false ? "Offline (Cached)" : "Online") + ' • ' + (linkedReposCnt ? (linkedReposCnt + " GitHub Repos Linked • ") : "") + 'Fast Cache-First Engine.</div>' +
         '<div class="card-actions"><button type="button" class="btn btn-secondary btn-grow" id="setSyncBtn">' + RKIcons.get("sync") + '<span>Refresh All Catalogs</span></button>' +
         '<button type="button" class="btn btn-secondary" id="setResetSw">Clear Cache</button></div></div>' +
       '';
@@ -221,6 +222,7 @@ window.RKHubViews = (function () {
     wrap.querySelector("#setResetSw").addEventListener("click", async function () {
       try { if (window.caches) { const ks = await caches.keys(); await Promise.all(ks.map(function (k) { return caches.delete(k); })); } } catch (e) {}
       localStorage.removeItem("rk_primx_pkgs_v1");
+      localStorage.removeItem("rk_owner_repos_v1");
       RKUI.toast("Cache cleared — reloading...", "ok");
       setTimeout(function () { location.reload(); }, 600);
     });
