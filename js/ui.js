@@ -43,11 +43,13 @@ window.RKUI = (function () {
   function toast(message, type) {
     const root = document.getElementById("toastRoot");
     if (!root) return;
+    clearTimeout(toast._t);
+    root.innerHTML = "";
     const item = document.createElement("div");
     item.className = "toast" + (type ? " " + type : "");
     item.textContent = String(message || "");
     root.appendChild(item);
-    setTimeout(function () { item.remove(); }, 3000);
+    toast._t = setTimeout(function () { item.remove(); }, 1000);
   }
 
   function copyText(text, label) {
