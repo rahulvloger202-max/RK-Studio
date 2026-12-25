@@ -1,27 +1,29 @@
-const CACHE_NAME = "rk-hub-v38";
+const CACHE_NAME = "rk-hub-v39";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
   "./manifest.json",
   "./assets/rk-logo.svg",
-  "./assets/rk-logo.svg?v=38",
-  "./css/rk2.css?v=38",
-  "./js/firebase-config.js?v=38",
-  "./js/icons.js?v=38",
-  "./js/ui.js?v=38",
-  "./js/media-tools.js?v=38",
-  "./js/downloader.js?v=38",
-  "./js/cloud-engine.js?v=38",
-  "./js/github-engine.js?v=38",
-  "./js/gh-explore.js?v=38",
-  "./js/maven.js?v=38",
-  "./js/studio-panel.js?v=38",
-  "./js/primx-pkgs.js?v=38",
-  "./js/omni-search.js?v=38",
-  "./js/hub-views.js?v=38",
-  "./js/store.js?v=38",
+  "./assets/rk-logo.svg?v=39",
+  "./css/rk2.css?v=39",
+  "./js/firebase-config.js?v=39",
+  "./js/icons.js?v=39",
+  "./js/ui.js?v=39",
+  "./js/media-tools.js?v=39",
+  "./js/downloader.js?v=39",
+  "./js/cloud-engine.js?v=39",
+  "./js/github-engine.js?v=39",
+  "./js/gh-explore.js?v=39",
+  "./js/maven.js?v=39",
+  "./js/studio-panel.js?v=39",
+  "./js/primx-pkgs.js?v=39",
+  "./js/omni-search.js?v=39",
+  "./js/hub-views.js?v=39",
+  "./js/store.js?v=39",
   "./data/catalog.json",
-  "./data/maven-catalog.json"
+  "./data/owner-repos.json",
+  "./data/maven-catalog.json",
+  "./data/primx-catalog.json"
 ];
 
 self.addEventListener("install", (ev) => {
@@ -51,7 +53,6 @@ self.addEventListener("fetch", (ev) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Data JSON: quick network (3.5s) then instant cache fallback
   if (url.pathname.indexOf("/data/") !== -1 && url.pathname.endsWith(".json")) {
     const cleanKey = new Request(url.origin + url.pathname);
     ev.respondWith(
@@ -66,7 +67,6 @@ self.addEventListener("fetch", (ev) => {
     return;
   }
 
-  // HTML navigation: fast 2.5s network with instant cache fallback
   if (req.mode === "navigate" || url.pathname.endsWith("/") || url.pathname.endsWith("/index.html")) {
     ev.respondWith(
       fetchWithTimeout(req, 2500).then((res) => {
@@ -80,7 +80,6 @@ self.addEventListener("fetch", (ev) => {
     return;
   }
 
-  // Versioned Shell Assets (CSS/JS/SVG): Instant Cache-First + silent revalidate
   ev.respondWith(
     caches.match(req).then((hit) => {
       if (hit) return hit;
