@@ -72,18 +72,47 @@ window.RKIcons = (function () {
     );
   }
 
-  function generateAppLogo(name, category) {
-    const key = String(category || "tools").toLowerCase().trim();
-    const st = CAT_STYLES[key] || CAT_STYLES.tools;
-    return (
-      '<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">' +
-        '<rect width="48" height="48" rx="13" fill="' + st.bg + '"/>' +
-        '<g transform="translate(11,11) scale(1.08)" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-          st.glyph +
-        "</g>" +
-      "</svg>"
-    );
+    const EXTRA_STYLES = {
+    px: { bg: "#4F46E5", bg2: "#7C3AED", glyph: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>' },
+    apk: { bg: "#15803D", bg2: "#10B981", glyph: '<path d="M5 16v-3a7 7 0 0 1 14 0v3"/><line x1="8" y1="5" x2="10" y2="8"/><line x1="16" y1="5" x2="14" y2="8"/><circle cx="9.5" cy="12" r="0.9" fill="#FFFFFF"/><circle cx="14.5" cy="12" r="0.9" fill="#FFFFFF"/><line x1="4" y1="16" x2="20" y2="16"/>' },
+    zip: { bg: "#D97706", bg2: "#F59E0B", glyph: '<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.3 7 12 12 20.7 7"/><line x1="12" y1="22" x2="12" y2="12"/>' },
+    deb: { bg: "#0F766E", bg2: "#14B8A6", glyph: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><polyline points="7 9 10 12 7 15"/><line x1="12" y1="15" x2="17" y2="15"/>' },
+    jar: { bg: "#7C3AED", bg2: "#A855F7", glyph: '<rect x="6" y="6" width="12" height="12" rx="2"/><line x1="9" y1="2" x2="9" y2="6"/><line x1="15" y1="2" x2="15" y2="6"/><line x1="9" y1="18" x2="9" y2="22"/><line x1="15" y1="18" x2="15" y2="22"/>' },
+    script: { bg: "#EA580C", bg2: "#F97316", glyph: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><polyline points="9 14 11 16 9 18"/><line x1="13" y1="18" x2="16" y2="18"/>' }
+  };
+  function pickStyle(name, cat, ft) {
+    const nm = String(name || "").toLowerCase(), c = String(cat || "").toLowerCase().trim(), f = String(ft || "").toLowerCase().trim();
+    if (/\bpx[-_ ]?(lang|c|vm|compiler|runtime)\b/.test(nm) || nm === "px" || nm === "pxc") return EXTRA_STYLES.px;
+    if (f === "apk") return EXTRA_STYLES.apk;
+    if (f === "deb") return EXTRA_STYLES.deb;
+    if (f === "jar" || f === "aar") return EXTRA_STYLES.jar;
+    if (f === "script") return EXTRA_STYLES.script;
+    if (f === "zip" && c !== "termux" && c !== "ides") return EXTRA_STYLES.zip;
+    return CAT_STYLES[c] || EXTRA_STYLES[c] || CAT_STYLES.tools;
   }
-
-  return { get: get, primxOfficialLogo: primxOfficialLogo, generateAppLogo: generateAppLogo };
+  function renderSvg(st, seed) {
+    const gid = "rkG" + String(seed || "0").replace(/[^a-zA-Z0-9]/g, "").slice(0, 10);
+    const c1 = st.bg || "#2563EB", c2 = st.bg2 || c1;
+    const defs = c2 !== c1 ? ('<defs><linearGradient id="' + gid + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="' + c1 + '"/><stop offset="100%" stop-color="' + c2 + '"/></linearGradient></defs>') : "";
+    return '<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">' + defs + '<rect width="48" height="48" rx="13" fill="' + (c2 !== c1 ? 'url(#' + gid + ')' : c1) + '"/><rect x="1" y="1" width="46" height="46" rx="12" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="1"/><g transform="translate(11,11) scale(1.08)" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + st.glyph + '</g></svg>';
+  }
+  function generateAppLogo(name, category, fileType) {
+    const st = pickStyle(name, category, fileType);
+    return renderSvg(st, String((name || "") + (fileType || "")).length + (String(name || "a").charCodeAt(0) || 1));
+  }
+  function getVectorPresets() {
+    return [
+      { id: "apk", label: "Android", svg: renderSvg(EXTRA_STYLES.apk, "p1") },
+      { id: "ide", label: "Code IDE", svg: renderSvg(CAT_STYLES.ides, "p2") },
+      { id: "px", label: "Compiler", svg: renderSvg(EXTRA_STYLES.px, "p3") },
+      { id: "termux", label: "Terminal", svg: renderSvg(EXTRA_STYLES.deb, "p4") },
+      { id: "zip", label: "Package", svg: renderSvg(EXTRA_STYLES.zip, "p5") },
+      { id: "jar", label: "Library", svg: renderSvg(EXTRA_STYLES.jar, "p6") },
+      { id: "script", label: "Script", svg: renderSvg(EXTRA_STYLES.script, "p7") },
+      { id: "game", label: "Game", svg: renderSvg(CAT_STYLES.games, "p8") },
+      { id: "tool", label: "Utility", svg: renderSvg(CAT_STYLES.tools, "p9") },
+      { id: "oss", label: "GitHub", svg: renderSvg(CAT_STYLES.opensource, "p10") }
+    ];
+  }
+  return { get: get, primxOfficialLogo: primxOfficialLogo, generateAppLogo: generateAppLogo, getVectorPresets: getVectorPresets };
 })();
