@@ -416,7 +416,7 @@ window.RKExplore = (function () {
     return '<article class="gh-feed-card" data-' + prefix + '-open="' + idx + '">' +
       '<div class="gh-feed-top"><div class="gh-feed-ava">' + channelIconHtml(r) + '</div>' +
         '<div style="min-width:0;flex:1;"><div class="gh-feed-slug">' + RKUI.escapeHtml(r.name) + '</div><div class="card-sub mono">' + RKUI.escapeHtml(r.slug || r.fullName) + '</div></div>' +
-        (r.isOwnerRepo ? '<span class="pill-badge ok">My Repo' + (r.assetCount ? (' • ' + r.assetCount + ' pkg') : '') + '</span>' : (r.official ? '<span class="pill-badge ok">Official</span>' : '<span class="pill-badge cobalt">' + RKUI.escapeHtml(r.category || "OSS") + '</span>')) + '</div>' +
+        (r.isOwnerRepo ? '<span class="pill-badge ok">My Repo' + (r.assetCount ? (' • ' + r.assetCount + ' pkg') : '') + '</span>' : (r.isOwnerRepo ? '<span class="pill-badge ok">My Repo' + (r.assetCount ? (' • ' + r.assetCount + ' pkg') : '') + '</span>' : (r.official ? '<span class="pill-badge ok">Official</span>' : '<span class="pill-badge cobalt">' + RKUI.escapeHtml(r.category || "OSS") + '</span>'))) + '</div>' +
       (r.description ? '<div class="gh-feed-desc">' + RKUI.escapeHtml(r.description) + '</div>' : '') +
       '<div class="gh-feed-meta">' +
         (r.language ? '<span><i class="lang-dot" style="background:' + lc + ';"></i> ' + RKUI.escapeHtml(r.language) + '</span>' : '') +
