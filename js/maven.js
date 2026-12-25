@@ -121,7 +121,7 @@ window.RKMaven = (function () {
       '<div class="card-actions">' +
         '<button type="button" class="btn btn-primary btn-grow" id="mvnDlPri">' + RKIcons.get("download") + "<span>Download ." + RKUI.escapeHtml(u.primaryExt.toUpperCase()) + "</span></button>" +
         '<button type="button" class="btn btn-secondary" id="mvnDlPom"><span>.POM</span></button>' +
-        '<button type="button" class="btn btn-secondary" id="mvnDlSrc"><span>Sources</span></button>' +
+        '<button type="button" class="btn btn-secondary" id="mvnDlSrc"><span>Sources</span></button><button type="button" class="btn btn-secondary" id="cpMvnUrl">' + RKIcons.get("link") + '<span>Copy Link</span></button>' +
       "</div>" +
       '<div class="field"><label>Gradle Dependency</label><pre class="code-box">' + RKUI.escapeHtml(u.gradle) + '</pre><button type="button" class="btn btn-secondary btn-sm" id="cpMvnGradle">' + RKIcons.get("copy") + "<span>Copy Gradle</span></button></div>" +
       '<div class="field"><label>Termux Direct Download</label><pre class="code-box">' + RKUI.escapeHtml(curlCmd) + '</pre><button type="button" class="btn btn-secondary btn-sm" id="cpMvnCurl">' + RKIcons.get("terminal") + "<span>Copy Termux cURL</span></button></div>" +
@@ -130,6 +130,7 @@ window.RKMaven = (function () {
     box.querySelector("#mvnDlPri").addEventListener("click", function () { RKDownloader.start({ name: pkg.name || pkg.artifact, version: pkg.version, url: u.primary, type: u.primaryExt.toUpperCase() }); });
     box.querySelector("#mvnDlPom").addEventListener("click", function () { RKDownloader.start({ name: (pkg.name || pkg.artifact) + " POM", version: pkg.version, url: u.pom, type: "POM" }); });
     box.querySelector("#mvnDlSrc").addEventListener("click", function () { RKDownloader.start({ name: (pkg.name || pkg.artifact) + " Sources", version: pkg.version, url: u.sources, type: "JAR" }); });
+    const lkb = box.querySelector("#cpMvnUrl"); if (lkb) lkb.addEventListener("click", function () { RKUI.copyText(u.primary, "Direct Maven link copied!"); });
     box.querySelector("#cpMvnGradle").addEventListener("click", function () { RKUI.copyText(u.gradle, "Gradle copied"); });
     box.querySelector("#cpMvnCurl").addEventListener("click", function () { RKUI.copyText(curlCmd, "Termux cURL copied"); });
     RKUI.openModal({ title: pkg.name || pkg.artifact, content: box });
