@@ -189,6 +189,7 @@ window.RKMedia = (function () {
     let startY = 0;
     let svgResult = "";
     let vecResult = "";
+    let presetResult = "";
 
     const overlay = document.createElement("div");
     overlay.className = "rk-sub-overlay";
@@ -202,7 +203,7 @@ window.RKMedia = (function () {
           '<div class="pill-picker" id="icModeTabs">' +
             '<button type="button" class="pick-chip active" data-m="crop">Image Crop</button>' +
             '<button type="button" class="pick-chip" data-m="svg">SVG Code</button>' +
-            '<button type="button" class="pick-chip" data-m="vector">Vector XML</button>' +
+            '<button type="button" class="pick-chip" data-m="vector">Vector XML</button><button type="button" class="pick-chip" data-m="preset">Vector Icons</button>' +
           "</div>" +
           '<div id="icPaneCrop" class="form-stack">' +
             '<div class="crop-stage"><canvas id="icCropCanvas" width="220" height="220"></canvas></div>' +
@@ -221,7 +222,7 @@ window.RKMedia = (function () {
             '<div class="ic-code-preview" id="icVecPrev">Vector Preview</div>' +
             '<div class="field"><label>Paste Android Vector XML</label><textarea id="icVecIn" class="mono-in" placeholder="<vector android:viewportWidth=&quot;24&quot; android:viewportHeight=&quot;24&quot;>...</vector>"></textarea></div>' +
           "</div>" +
-          '<button type="button" class="btn btn-primary btn-full" id="icApplyBtn" disabled>Apply Icon</button>' +
+          '<div id="icPanePreset" class="form-stack hidden"><div class="card-sub">Tap any SVG Vector Icon:</div><div class="ic-preset-grid" id="icPresetGrid"></div></div><button type="button" class="btn btn-primary btn-full" id="icApplyBtn" disabled>Apply Icon</button>' +
         "</div>" +
       "</div>";
 
@@ -264,6 +265,7 @@ window.RKMedia = (function () {
       if (mode === "crop") ready = Boolean(cropImg);
       else if (mode === "svg") ready = Boolean(svgResult);
       else if (mode === "vector") ready = Boolean(vecResult);
+      else if (mode === "preset") ready = Boolean(presetResult);
       applyBtn.disabled = !ready;
       applyBtn.classList.toggle("ready-highlight", ready);
     }
@@ -275,6 +277,7 @@ window.RKMedia = (function () {
         overlay.querySelector("#icPaneCrop").classList.toggle("hidden", mode !== "crop");
         overlay.querySelector("#icPaneSvg").classList.toggle("hidden", mode !== "svg");
         overlay.querySelector("#icPaneVec").classList.toggle("hidden", mode !== "vector");
+        overlay.querySelector("#icPanePreset").classList.toggle("hidden", mode !== "preset");
         updateApplyState();
       });
     });
@@ -292,7 +295,21 @@ window.RKMedia = (function () {
       offY += ev.clientY - startY;
       startX = ev.clientX;
       startY = ev.clientY;
-      drawCrop();
+  
+    const pGrid = overlay.querySelector("#icPresetGrid");
+    if (pGrid && window.RKIcons && RKIcons.getVectorPresets) {
+      const presets = RKIcons.getVectorPresets();
+      pGrid.innerHTML = presets.map(function (pr, idx) { return '<button type="button" class="ic-preset-btn" data-pr="' + idx + '">' + pr.svg + '<span>' + RKUI.escapeHtml(pr.label) + '</span></button>'; }).join("");
+      pGrid.querySelectorAll("[data-pr]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const pr = presets[Number(btn.getAttribute("data-pr"))]; if (!pr) return;
+          presetResult = svgToDataUrl(pr.svg);
+          pGrid.querySelectorAll("[data-pr]").forEach(function (x) { x.classList.toggle("active", x === btn); });
+          updateApplyState();
+        });
+      });
+    }
+    drawCrop();
     });
     canvas.addEventListener("pointerup", function () { dragging = false; });
     canvas.addEventListener("pointercancel", function () { dragging = false; });
@@ -364,6 +381,8 @@ window.RKMedia = (function () {
         finalData = svgResult;
       } else if (mode === "vector") {
         finalData = vecResult;
+      } else if (mode === "preset") {
+        finalData = presetResult;
       }
       if (finalData && typeof onApply === "function") onApply(finalData);
       close();
