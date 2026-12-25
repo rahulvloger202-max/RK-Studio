@@ -208,7 +208,7 @@ window.RKHubViews = (function () {
         }).join("") + '</div></div>' +
       '<div class="sub-card"><div class="dl-head"><div><strong>Developer Account</strong><div class="card-sub">' + (u ? RKUI.escapeHtml(u.name + " • " + u.email) : "Not signed in (free browsing enabled)") + '</div></div>' +
         '<button type="button" class="btn btn-primary btn-sm" id="setAccBtn">' + (u ? "Open Hub" : "Sign In") + '</button></div></div>' +
-      '<div class="sub-card"><strong>Data &amp; Offline Cache</strong><div class="card-sub">RKStudio 2.0 (v38) • ' + (navigator.onLine === false ? "Offline (Cached)" : "Online") + ' • Fast Cache-First Engine.</div>' +
+      '<div class="sub-card"><strong>Data &amp; Offline Cache</strong><div class="card-sub">RKStudio 2.0 (v39) • ' + (navigator.onLine === false ? "Offline (Cached)" : "Online") + ' • Fast Cache-First Engine.</div>' +
         '<div class="card-actions"><button type="button" class="btn btn-secondary btn-grow" id="setSyncBtn">' + RKIcons.get("sync") + '<span>Refresh All Catalogs</span></button>' +
         '<button type="button" class="btn btn-secondary" id="setResetSw">Clear Cache</button></div></div>' +
       '';
