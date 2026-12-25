@@ -21,7 +21,7 @@ window.RKUI = (function () {
     const raw = String(url || "").trim();
     if (raw === "builtin:primx") return raw;
     if (/^https?:\/\//i.test(raw)) return raw;
-    if (/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/i.test(raw)) return raw;
+    if (/^data:image\/(png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/i.test(raw)) return raw;
     return "";
   }
 
