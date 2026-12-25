@@ -1,7 +1,7 @@
 window.RKExplore = (function () {
   "use strict";
 
-  const CHANNELS_KEY = "rk_repo_channels_v1";
+  const CHANNELS_KEY = "rk_repo_channels_v1", OWNER_CACHE_KEY = "rk_owner_repos_v1", OWNER_LOGIN = "rahulvloger202-max";
   const PRIMX_APT_CMD = 'echo "deb [trusted=yes] https://github.com/rahulvloger202-max/primx-packages/releases/download/apt-arm64 ./" > "$PREFIX/etc/apt/sources.list" && apt-get update';
   const LANG_COLORS = { Java: "#b07219", Kotlin: "#a97bff", JavaScript: "#f1e05a", TypeScript: "#3178c6", Shell: "#89e051", Python: "#3572a5", "C++": "#f34b7d", C: "#555555", Rust: "#dea584", Go: "#00add8", Dart: "#00b4ab" };
 
@@ -17,7 +17,44 @@ window.RKExplore = (function () {
 
   const searchCache = new Map(), repoCache = new Map(), releaseCache = new Map(), releasesListCache = new Map(), readmeCache = new Map();
   let initialized = false, loadedSearchOnce = false, exploreMode = "feed", currentQuery = "android apk open source";
-  let customChannels = loadLocalChannels(), cloudChannels = [];
+  let customChannels = loadLocalChannels(), cloudChannels = [], ownerRepos = loadOwnerReposCache();
+  function loadOwnerReposCache() { try { const d = JSON.parse(localStorage.getItem(OWNER_CACHE_KEY) || "null"); return (d && Array.isArray(d.repos)) ? d.repos : []; } catch (e) { return []; } }
+  function saveOwnerReposCache(list) { try { localStorage.setItem(OWNER_CACHE_KEY, JSON.stringify({ repos: list || [] })); } catch (e) {} }
+  async function syncOwnerRepos(force) {
+    try {
+      const url = (force && navigator.onLine !== false) ? ("./data/owner-repos.json?t=" + Date.now()) : "./data/owner-repos.json";
+      const res = await fetch(url, { cache: force ? "no-store" : "default" });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.repos)) { ownerRepos = data.repos; saveOwnerReposCache(ownerRepos); notifyChannelsChanged(); }
+      }
+    } catch (e) {}
+    return ownerRepos.slice();
+  }
+  function getOwnerRepos() { return ownerRepos.slice(); }
+  function getOwnerPackages() {
+    const out = [];
+    ownerRepos.forEach(function (r) {
+      (Array.isArray(r.assets) ? r.assets : []).forEach(function (a) {
+        if (!a || !a.url) return;
+        const clean = String(a.name || "").replace(/^\d+_/, "").replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim() || r.name;
+        const id = ("repo-" + r.name + "-" + a.name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+        out.push({
+          id: id, source: "owner-repo", status: "approved", isOfficial: true,
+          name: clean, version: a.tag || r.latestTag || "Release",
+          category: a.category || r.category || "Tools", fileType: a.fileType || "BIN",
+          size: a.sizeText || RKUI.formatBytes(a.size || 0), featured: false,
+          iconUrl: "", screenshots: [], sha256: "", authorName: "Royan Alk",
+          downloads: Number(a.downloads || 0), stars: Number(r.stars || 0),
+          downloadUrl: a.url, githubRepo: r.slug,
+          description: (r.description || (clean + " from " + r.slug)) + " (" + a.name + ")",
+          changelog: "Direct GitHub release package from " + r.slug + " (" + (a.tag || "latest") + ").",
+          updatedAt: a.updatedAt || r.updatedAt || "", versions: []
+        });
+      });
+    });
+    return out;
+  }
   let callbacks = { onQuickPublish: null, onStartDownload: null, onChannelsChange: null };
 
   function authHeaders() {
@@ -70,6 +107,7 @@ window.RKExplore = (function () {
       seen.add(slug.toLowerCase());
       merged.push(Object.assign({ slug: slug, fullName: slug, name: ch.name || slug.split("/")[1], owner: ch.owner || slug.split("/")[0], avatar: ch.avatar || "", category: ch.category || "Open Source", description: ch.description || "", stars: Number(ch.stars || 0), forks: Number(ch.forks || 0), language: ch.language || "", branch: ch.branch || "main", htmlUrl: "https://github.com/" + slug }, ch, { slug: slug, fullName: slug, official: Boolean(off), custom: Boolean(cus) }));
     }
+    ownerRepos.forEach(function (r) { push(Object.assign({}, r, { isOwnerRepo: true }), true, false); });
     OFFICIAL_CHANNELS.forEach(function (c) { push(c, true, false); });
     customChannels.forEach(function (c) { push(c, false, true); });
     cloudChannels.forEach(function (c) { push(c, false, false); });
@@ -77,7 +115,7 @@ window.RKExplore = (function () {
   }
 
   function isChannelConnected(slug) { const k = parseRepoSlug(slug).toLowerCase(); return Boolean(k && getChannels().some(function (c) { return c.slug.toLowerCase() === k; })); }
-  function isOfficialChannel(slug) { const k = parseRepoSlug(slug).toLowerCase(); return OFFICIAL_CHANNELS.some(function (c) { return c.slug.toLowerCase() === k; }); }
+  function isOfficialChannel(slug) { const k = parseRepoSlug(slug).toLowerCase(); return ownerRepos.some(function (r) { return String(r.slug || "").toLowerCase() === k; }) || OFFICIAL_CHANNELS.some(function (c) { return c.slug.toLowerCase() === k; }); }
   function notifyChannelsChanged() { renderChannels(); if (typeof callbacks.onChannelsChange === "function") callbacks.onChannelsChange(getChannels()); }
 
   async function syncCloudChannels() {
@@ -313,8 +351,11 @@ window.RKExplore = (function () {
       if (assets.length) {
         wrap.innerHTML = tagBar + '<div class="ver-list">' + assets.slice(0, 20).map(function (a, i) {
           const mt = guessTypeAndCat(a.name, repo.name, repo.description);
-          return '<div class="ver-row"><div style="min-width:0;flex:1;"><strong class="mono" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + RKUI.escapeHtml(a.name) + '</strong><div class="card-sub">' + RKUI.escapeHtml(mt.fileType + " • " + RKUI.formatBytes(a.size || 0)) + '</div></div><div class="fd-row-act"><button type="button" class="fd-get-btn" data-gh-dl="' + i + '">' + RKIcons.get("download") + '<span>Get</span></button>' + (canPub ? '<button type="button" class="fd-mini-ico" data-gh-pub="' + i + '">' + RKIcons.get("upload") + '</button>' : '') + '</div></div>';
+          return '<div class="ver-row"><div style="min-width:0;flex:1;"><strong class="mono" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + RKUI.escapeHtml(a.name) + '</strong><div class="card-sub">' + RKUI.escapeHtml(mt.fileType + " • " + RKUI.formatBytes(a.size || 0)) + '</div></div><div class="fd-row-act"><button type="button" class="fd-mini-ico" data-gh-cp="' + i + '" title="Copy Direct Download Link">' + RKIcons.get("link") + '</button><button type="button" class="fd-get-btn" data-gh-dl="' + i + '">' + RKIcons.get("download") + '<span>Get</span></button>' + (canPub ? '<button type="button" class="fd-mini-ico" data-gh-pub="' + i + '">' + RKIcons.get("upload") + '</button>' : '') + '</div></div>';
         }).join("") + '</div><div class="card-actions"><a class="btn btn-secondary btn-grow" href="' + RKUI.escapeHtml(repo.htmlUrl) + '" target="_blank" rel="noopener noreferrer">' + RKIcons.get("external") + '<span>GitHub</span></a></div>';
+        wrap.querySelectorAll("[data-gh-cp]").forEach(function (b) {
+          b.addEventListener("click", function () { const a = assets[Number(b.getAttribute("data-gh-cp"))]; if (a && a.browser_download_url) RKUI.copyText(a.browser_download_url, "Direct download link copied!"); });
+        });
         wrap.querySelectorAll("[data-gh-dl]").forEach(function (b) {
           b.addEventListener("click", function () { const a = assets[Number(b.getAttribute("data-gh-dl"))]; if (a) triggerDownload({ name: repo.name, version: tag, url: a.browser_download_url, type: guessTypeAndCat(a.name, repo.name, "").fileType, sizeText: RKUI.formatBytes(a.size || 0) }); });
         });
@@ -328,15 +369,30 @@ window.RKExplore = (function () {
           });
         });
       } else {
-        wrap.innerHTML = tagBar + '<div class="card-sub">No binary assets in this release.</div><div class="card-actions"><button type="button" class="btn btn-primary btn-grow" id="ghSrcZipBtn">' + RKIcons.get("download") + '<span>Source ZIP</span></button><a class="btn btn-secondary" href="' + RKUI.escapeHtml(repo.htmlUrl) + '" target="_blank" rel="noopener noreferrer">' + RKIcons.get("external") + '<span>GitHub</span></a></div>';
+        wrap.innerHTML = tagBar + '<div class="card-sub">No binary assets in this release. Download full repo ZIP or copy direct link:</div><div class="card-actions"><button type="button" class="btn btn-primary btn-grow" id="ghSrcZipBtn">' + RKIcons.get("download") + '<span>Source ZIP</span></button><button type="button" class="btn btn-secondary" id="ghSrcCpBtn">' + RKIcons.get("link") + '<span>Copy Link</span></button><a class="btn btn-secondary" href="' + RKUI.escapeHtml(repo.htmlUrl) + '" target="_blank" rel="noopener noreferrer">' + RKIcons.get("external") + '<span>GitHub</span></a></div>';
         wrap.querySelector("#ghSrcZipBtn").addEventListener("click", function () { triggerDownload({ name: repo.name + "-src", version: tag, url: srcZip, type: "ZIP", sizeText: "ZIP" }); });
+        wrap.querySelector("#ghSrcCpBtn").addEventListener("click", function () { RKUI.copyText(srcZip, "Direct Source ZIP link copied!"); });
       }
       wrap.querySelectorAll("[data-rtg]").forEach(function (b) { b.addEventListener("click", function () { activeRelIdx = Number(b.getAttribute("data-rtg")); paintRelease(); }); });
     }
 
-    rels = await fetchRepoReleasesList(repo.fullName);
-    if (!rels.length) { const one = await fetchRepoRelease(repo.fullName); if (one) rels = [one]; }
-    paintRelease();
+    function buildCachedRels(rObj) {
+      const byTag = new Map();
+      (Array.isArray(rObj.assets) ? rObj.assets : []).forEach(function (a) {
+        const tg = a.tag || rObj.latestTag || "Release";
+        if (!byTag.has(tg)) byTag.set(tg, { tag_name: tg, assets: [] });
+        byTag.get(tg).assets.push({ name: a.name, size: a.size || 0, browser_download_url: a.url, download_count: a.downloads || 0 });
+      });
+      return Array.from(byTag.values());
+    }
+    const cachedMatch = ownerRepos.find(function (x) { return String(x.slug || "").toLowerCase() === repo.fullName.toLowerCase(); });
+    const cachedRels = buildCachedRels(cachedMatch || repo);
+    if (cachedRels.length) { rels = cachedRels; paintRelease(); }
+    if (navigator.onLine !== false) {
+      const liveRels = await fetchRepoReleasesList(repo.fullName);
+      if (liveRels.length) { rels = liveRels; paintRelease(); }
+      else if (!rels.length) { const one = await fetchRepoRelease(repo.fullName); if (one) { rels = [one]; paintRelease(); } else paintRelease(); }
+    } else if (!rels.length) { paintRelease(); }
   }
 
 
@@ -360,7 +416,7 @@ window.RKExplore = (function () {
     return '<article class="gh-feed-card" data-' + prefix + '-open="' + idx + '">' +
       '<div class="gh-feed-top"><div class="gh-feed-ava">' + channelIconHtml(r) + '</div>' +
         '<div style="min-width:0;flex:1;"><div class="gh-feed-slug">' + RKUI.escapeHtml(r.name) + '</div><div class="card-sub mono">' + RKUI.escapeHtml(r.slug || r.fullName) + '</div></div>' +
-        (r.official ? '<span class="pill-badge ok">Official</span>' : '<span class="pill-badge cobalt">' + RKUI.escapeHtml(r.category || "OSS") + '</span>') + '</div>' +
+        (r.isOwnerRepo ? '<span class="pill-badge ok">My Repo' + (r.assetCount ? (' • ' + r.assetCount + ' pkg') : '') + '</span>' : (r.official ? '<span class="pill-badge ok">Official</span>' : '<span class="pill-badge cobalt">' + RKUI.escapeHtml(r.category || "OSS") + '</span>')) + '</div>' +
       (r.description ? '<div class="gh-feed-desc">' + RKUI.escapeHtml(r.description) + '</div>' : '') +
       '<div class="gh-feed-meta">' +
         (r.language ? '<span><i class="lang-dot" style="background:' + lc + ';"></i> ' + RKUI.escapeHtml(r.language) + '</span>' : '') +
@@ -459,8 +515,8 @@ window.RKExplore = (function () {
         c.classList.add("active"); if (sIn) sIn.value = ""; search(c.getAttribute("data-ghq"));
       });
     });
-    renderChannels(); syncCloudChannels();
+    renderChannels(); syncOwnerRepos(false); syncCloudChannels();
   }
 
-  return { PRIMX_APT_CMD: PRIMX_APT_CMD, wire: wire, search: search, setMode: setMode, ensureLoaded: function () { renderChannels(); syncCloudChannels(); }, getChannels: getChannels, isChannelConnected: isChannelConnected, connectChannel: connectChannel, disconnectChannel: disconnectChannel, parseRepoSlug: parseRepoSlug, fetchRepoInfo: fetchRepoInfo, fetchRepoRelease: fetchRepoRelease, fetchRepoReleasesList: fetchRepoReleasesList, fetchRepoReadme: fetchRepoReadme, resolveDirectAsset: resolveDirectAsset, renderMarkdownHtml: renderMarkdownHtml, wireReadmeCopy: wireReadmeCopy, channelIconHtml: channelIconHtml, openRepoModal: openRepoModal };
+  return { PRIMX_APT_CMD: PRIMX_APT_CMD, wire: wire, search: search, setMode: setMode, ensureLoaded: function () { renderChannels(); syncCloudChannels(); }, getChannels: getChannels, getOwnerRepos: getOwnerRepos, getOwnerPackages: getOwnerPackages, syncOwnerRepos: syncOwnerRepos, isChannelConnected: isChannelConnected, connectChannel: connectChannel, disconnectChannel: disconnectChannel, parseRepoSlug: parseRepoSlug, fetchRepoInfo: fetchRepoInfo, fetchRepoRelease: fetchRepoRelease, fetchRepoReleasesList: fetchRepoReleasesList, fetchRepoReadme: fetchRepoReadme, resolveDirectAsset: resolveDirectAsset, renderMarkdownHtml: renderMarkdownHtml, wireReadmeCopy: wireReadmeCopy, channelIconHtml: channelIconHtml, openRepoModal: openRepoModal };
 })();
