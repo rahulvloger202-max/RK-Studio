@@ -52,6 +52,7 @@ window.RKStudioPanel = (function () {
   }
 
   function openAuthModal(ctx) {
+    if (window.RKCloud && RKCloud.ensureSdk) RKCloud.ensureSdk();
     let mode = "signin";
     const wrap = document.createElement("div");
     wrap.className = "form-stack";
@@ -404,6 +405,7 @@ window.RKStudioPanel = (function () {
     let selType = a.fileType || "APK";
     let manualCat = Boolean(a.category);
     let isFeatured = Boolean(a.featured);
+    let selTrack = a.track === "beta" ? "beta" : "production";
     let screenshots = Array.isArray(a.screenshots) ? a.screenshots.slice() : [];
     let fileUploading = false;
     let ssUploading = false;
@@ -438,6 +440,10 @@ window.RKStudioPanel = (function () {
         PUB_CATS.map(function (c) {
           return '<button type="button" class="pick-chip' + (c === selCat ? " active" : "") + '" data-pcat="' + c + '">' + c + "</button>";
         }).join("") +
+      "</div></div>" +
+      '<div class="field"><label>Release Track</label><div class="pill-picker" id="pubTrackPick">' +
+      '<button type="button" class="pick-chip' + (selTrack === "production" ? " active" : "") + '" data-ptrk="production">Production</button>' +
+      '<button type="button" class="pick-chip' + (selTrack === "beta" ? " active" : "") + '" data-ptrk="beta">Beta</button>' +
       "</div></div>" +
       '<input type="hidden" id="pubSize" value="' + RKUI.escapeHtml(a.size || "") + '" />' +
       '<div id="pubUrlWrap" class="field' + (isEdit || a.downloadUrl ? "" : " hidden") + '"><label>Direct Download Link</label><input type="url" id="pubUrl" class="mono-in" value="' + RKUI.escapeHtml(a.downloadUrl || "") + '" placeholder="https://..." /></div>' +
@@ -538,6 +544,12 @@ window.RKStudioPanel = (function () {
       });
     });
 
+    root.querySelectorAll("#pubTrackPick [data-ptrk]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        selTrack = b.getAttribute("data-ptrk") || "production";
+        root.querySelectorAll("#pubTrackPick [data-ptrk]").forEach(function (x) { x.classList.toggle("active", x === b); });
+      });
+    });
     const ghFetchBtn = root.querySelector("#pubGhFetchBtn");
     if (ghFetchBtn && ghIn) {
       ghFetchBtn.addEventListener("click", async function () {
@@ -796,7 +808,7 @@ window.RKStudioPanel = (function () {
           authorName: (authorIn && authorIn.value.trim()) || defaultAuthor || "Developer",
           packageId: pkgIdIn ? pkgIdIn.value.trim() : (a.packageId || ""),
           versionCode: (verCodeIn && Number(verCodeIn.value)) ? Number(verCodeIn.value) : Number(a.versionCode || 0),
-          size: sizeIn.value.trim(), featured: isFeatured, isOfficial: target === "github",
+          size: sizeIn.value.trim(), featured: isFeatured, track: selTrack, isOfficial: target === "github",
           resubmit: a.status === "rejected", iconUrl: iconData, screenshots: screenshots,
           sha256: sha256, downloadUrl: newUrl, githubRepo: cleanGhRepo,
           description: descIn.value.trim(), changelog: logIn ? logIn.value.trim() : (a.changelog || ""),
