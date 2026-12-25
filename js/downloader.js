@@ -192,7 +192,7 @@ window.RKDownloader = (function () {
             "</div>" +
             '<div class="fd-row-act">' +
               '<button type="button" class="btn btn-primary btn-sm" data-hist-re="' + idx + '">' + RKIcons.get("download") + "<span>Again</span></button>" +
-              '<button type="button" class="fd-mini-ico" data-hist-curl="' + idx + '" title="Copy cURL">' + RKIcons.get("terminal") + "</button>" +
+              '<button type="button" class="fd-mini-ico" data-hist-link="' + idx + '" title="Copy Direct Link">' + RKIcons.get("link") + '</button><button type="button" class="fd-mini-ico" data-hist-curl="' + idx + '" title="Copy cURL">' + RKIcons.get("terminal") + "</button>" +
             "</div>" +
           "</div>" +
         "</article>"
@@ -203,6 +203,12 @@ window.RKDownloader = (function () {
       b.addEventListener("click", function () {
         const h = history[Number(b.getAttribute("data-hist-re"))];
         if (h) start({ name: h.name, version: h.version, url: h.url, type: h.type, sizeText: h.sizeText });
+      });
+    });
+    histWrap.querySelectorAll("[data-hist-link]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        const h = history[Number(b.getAttribute("data-hist-link"))];
+        if (h && h.url) RKUI.copyText(h.url, "Direct download link copied!");
       });
     });
     histWrap.querySelectorAll("[data-hist-curl]").forEach(function (b) {
