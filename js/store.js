@@ -53,6 +53,30 @@
   const state = { tab: "discover", pkgMode: "apt", libMode: "downloads", category: "All", sort: "latest", ghApps: loadCachedApps(), cloudApps: [], apps: [], brandTapCount: 0, brandTapTimer: 0 };
 
   function isOwnerActive() { const u = RKCloud.getUser(); return RKGithub.loadConfig().connected || Boolean(u && u.isAdmin); }
+  let deepLinkDone = false;
+  function handleDeepLinkOnce() {
+    if (deepLinkDone) return;
+    try {
+      const sp = new URLSearchParams(location.search);
+      const appId = sp.get("app"), repoSlug = sp.get("repo"), pkgName = sp.get("pkg");
+      if (!appId && !repoSlug && !pkgName) { deepLinkDone = true; return; }
+      if (appId) {
+        const found = state.apps.find(function (x) { return String(x.id || "").toLowerCase() === appId.toLowerCase(); });
+        if (found) { deepLinkDone = true; openAppPage(found); return; }
+      }
+      if (repoSlug && window.RKExplore) {
+        deepLinkDone = true;
+        const match = RKExplore.getChannels().find(function (c) { return String(c.slug || "").toLowerCase() === repoSlug.toLowerCase(); });
+        RKExplore.openRepoModal(match || repoSlug);
+        return;
+      }
+      if (pkgName && window.RKPrimxPkgs && RKPrimxPkgs.searchLocal) {
+        const hits = RKPrimxPkgs.searchLocal(pkgName.toLowerCase(), 1);
+        if (hits.length) { deepLinkDone = true; RKPrimxPkgs.openPackageModal(hits[0]); return; }
+      }
+    } catch (e) { deepLinkDone = true; }
+  }
+
   function rebuildMergedApps() {
     const byUrl = new Set(), merged = [], ownerOn = isOwnerActive(), u = RKCloud.getUser();
     function markUrls(item) {
@@ -76,6 +100,7 @@
       merged.push(p); markUrls(p);
     });
     state.apps = merged;
+    setTimeout(handleDeepLinkOnce, 120);
   }
 
   function iconHtml(app) {
@@ -247,7 +272,7 @@
       (app.changelog ? '<div class="det-sec-title">What\'s new</div><p class="card-sub">' + RKUI.escapeHtml(app.changelog) + '</p>' : '') +
       (repoSlug ? '<div class="sub-card"><div class="dl-head"><strong class="mono">' + RKUI.escapeHtml(repoSlug) + '</strong><button type="button" class="btn btn-primary btn-sm" id="detOpenRepo">Releases &amp; README</button></div></div>' : '') +
       (Array.isArray(app.versions) && app.versions.length ? '<div class="det-sec-title">Older Versions</div><div class="ver-list">' + app.versions.slice(0, 6).map(function (v, vi) { return '<div class="ver-row"><div style="min-width:0;flex:1;"><strong>' + RKUI.escapeHtml(v.version || ('Release #' + (vi + 1))) + '</strong><div class="card-sub">' + RKUI.escapeHtml(formatMetaLine([v.size, RKUI.formatDate(v.updatedAt)])) + '</div></div><div class="fd-row-act"><button type="button" class="fd-mini-ico" data-ver-cp="' + vi + '" title="Copy Direct Link">' + RKIcons.get('link') + '</button><button type="button" class="fd-get-btn" data-ver-dl="' + vi + '">' + RKIcons.get('download') + '<span>Get</span></button></div></div>'; }).join('') + '</div>' : '') +
-      (dl ? '<div class="sub-card"><strong>Direct Download Link</strong><div class="direct-url-box mono">' + RKUI.escapeHtml(dl) + '</div><div class="card-actions"><button type="button" class="btn btn-primary btn-sm btn-grow" id="detCopyDirect">' + RKIcons.get('link') + '<span>Copy Direct Link</span></button><button type="button" class="btn btn-secondary btn-sm" id="detCopyCurl">' + RKIcons.get('terminal') + '<span>cURL</span></button>' + (app.sha256 ? '<button type="button" class="btn btn-secondary btn-sm" id="detCopySha">' + RKIcons.get('copy') + '<span>SHA-256</span></button>' : '') + '</div></div>' : '') +
+      (dl ? '<div class="sub-card"><strong>Direct Download Link</strong><div class="direct-url-box mono">' + RKUI.escapeHtml(dl) + '</div><div class="card-actions"><button type="button" class="btn btn-primary btn-sm btn-grow" id="detCopyDirect">' + RKIcons.get('link') + '<span>Copy Direct Link</span></button><button type="button" class="btn btn-secondary btn-sm" id="detSharePage">' + RKIcons.get('share') + '<span>Share</span></button><button type="button" class="btn btn-secondary btn-sm" id="detCopyCurl">' + RKIcons.get('terminal') + '<span>cURL</span></button>' + (app.sha256 ? '<button type="button" class="btn btn-secondary btn-sm" id="detCopySha">' + RKIcons.get('copy') + '<span>SHA-256</span></button>' : '') + '</div></div>' : '') +
       (app.cloudId ? '<div class="det-sec-title">Reviews</div><div id="detReviewsSlot" class="form-stack"><div class="card-sub">Loading reviews...</div></div>' : '') +
       '<div class="ps-safety"><div class="ps-safe-row">' + RKIcons.get("check") + '<span>' + (app.isOfficial ? "Verified Official RKStudio Release" : "Open-Source / Reviewed Developer Build") + '</span></div><div class="ps-safe-row">' + RKIcons.get("check") + '<span>Direct HTTPS install • Updated ' + RKUI.formatDate(app.updatedAt) + '</span></div></div>';
 
@@ -270,6 +295,12 @@
     if (rp) rp.addEventListener("click", function () { RKExplore.openRepoModal(repoSlug); });
     fp.inner.querySelectorAll("[data-ver-dl]").forEach(function (b) { b.addEventListener("click", function () { const v = app.versions[Number(b.getAttribute("data-ver-dl"))]; if (v && v.downloadUrl) startDownload({ name: app.name, version: v.version, url: v.downloadUrl, type: app.fileType || "APK", sizeText: v.size }); }); });
     fp.inner.querySelectorAll("[data-ver-cp]").forEach(function (b) { b.addEventListener("click", function () { const v = app.versions[Number(b.getAttribute("data-ver-cp"))]; if (v && v.downloadUrl) RKUI.copyText(v.downloadUrl, "Direct version link copied!"); }); });
+    const shPg = fp.inner.querySelector("#detSharePage");
+    if (shPg) shPg.addEventListener("click", function () {
+      const shareUrl = location.origin + location.pathname + "?app=" + encodeURIComponent(app.id);
+      if (navigator.share) { navigator.share({ title: app.name + " — RKStudio", url: shareUrl }).catch(function () { RKUI.copyText(shareUrl, "App page link copied!"); }); }
+      else { RKUI.copyText(shareUrl, "App page link copied!"); }
+    });
     const cpDir = fp.inner.querySelector("#detCopyDirect");
     if (cpDir) cpDir.addEventListener("click", function () { RKUI.copyText(dl, "Direct download link copied!"); });
     const revSlot = fp.inner.querySelector("#detReviewsSlot");
