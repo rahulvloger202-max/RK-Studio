@@ -317,6 +317,94 @@
     const cpSha = fp.inner.querySelector("#detCopySha");
     if (cpSha) cpSha.addEventListener("click", function () { RKUI.copyText(app.sha256, "SHA-256 copied"); });
     fp.inner.querySelectorAll("[data-ss]").forEach(function (b) { b.addEventListener("click", function () { RKMedia.openLightbox(shots, Number(b.getAttribute("data-ss"))); }); });
+  
+    if (!fp.inner.querySelector("#detRevBox") && app.cloudId) {
+      fp.inner.insertAdjacentHTML("beforeend",
+        '<div class="det-sec-title">Ratings &amp; Reviews</div><div id="detRevBox" class="form-stack"><div class="card-sub">Loading reviews...</div></div>'
+      );
+      const revBox = fp.inner.querySelector("#detRevBox");
+      let pickedRating = 5;
+      async function loadReviews() {
+        const list = await RKCloud.fetchAppReviews(app.cloudId);
+        const avg = list.length ? (list.reduce(function (s, r) { return s + Number(r.rating || 5); }, 0) / list.length).toFixed(1) : "—";
+        const curUser = RKCloud.getUser();
+        revBox.innerHTML =
+          '<div class="ps-rate-card"><div class="ps-rate-big"><strong>' + avg + '</strong><span class="card-sub">' + list.length + ' review(s)</span></div>' +
+          '<div class="ps-rate-bars">' + [5, 4, 3, 2, 1].map(function (stN) {
+            const c = list.filter(function (r) { return Math.round(r.rating || 5) === stN; }).length;
+            const pct = list.length ? Math.round((c / list.length) * 100) : 0;
+            return '<div class="ps-bar-row"><span>' + stN + '</span><div class="ps-bar-track"><div class="ps-bar-fill" style="width:' + pct + '%"></div></div></div>';
+          }).join("") + '</div></div>' +
+          (curUser
+            ? '<div class="sub-card"><div class="dl-head"><strong style="font-size:0.84rem;">Write a Review</strong><div class="star-picker">' +
+              [1, 2, 3, 4, 5].map(function (n) {
+                return '<button type="button" class="star-pick-btn' + (n <= pickedRating ? " on" : "") + '" data-rs="' + n + '">' + RKIcons.get("starFill") + '</button>';
+              }).join("") +
+              '</div></div><div class="fd-res-row"><input type="text" id="revIn" placeholder="App kaisa laga?" maxlength="400" /><button type="button" class="fd-pill-btn" id="revPostBtn">Post</button></div></div>'
+            : '<button type="button" class="btn btn-secondary btn-sm" id="revSignIn">Sign in to write a review</button>') +
+          (list.length ? list.map(function (r) {
+            return '<div class="rev-card"><div class="rev-top"><div style="display:flex;align-items:center;gap:8px;">' +
+              avatarHtml(r.authorName || "User", r.avatarUrl, 24) + '<strong style="font-size:0.82rem;">' + RKUI.escapeHtml(r.authorName || "Developer") + '</strong></div>' +
+              '<span class="rev-stars">' + "★".repeat(Math.max(1, Math.min(5, Number(r.rating || 5)))) + '</span></div>' +
+              '<p style="font-size:0.82rem;">' + RKUI.escapeHtml(r.text || "") + '</p></div>';
+          }).join("") : '<div class="card-sub">No reviews yet.</div>');
+        const sBtn = revBox.querySelector("#revSignIn");
+        if (sBtn) sBtn.addEventListener("click", function () { RKStudioPanel.openAuthModal(getCtx()); });
+        revBox.querySelectorAll("[data-rs]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            pickedRating = Number(btn.getAttribute("data-rs"));
+            revBox.querySelectorAll("[data-rs]").forEach(function (x) { x.classList.toggle("on", Number(x.getAttribute("data-rs")) <= pickedRating); });
+          });
+        });
+        const pBtn = revBox.querySelector("#revPostBtn");
+        if (pBtn) pBtn.addEventListener("click", async function () {
+          const inp = revBox.querySelector("#revIn");
+          pBtn.disabled = true;
+          try {
+            await RKCloud.postAppReview(app.cloudId, pickedRating, inp.value);
+            inp.value = "";
+            RKUI.toast("Review posted", "ok");
+            loadReviews();
+          } catch (e) { RKUI.toast(e.message || "Failed", "danger"); pBtn.disabled = false; }
+        });
+      }
+      loadReviews();
+    }
+    if (!fp.inner.querySelector("#detReportBtn")) {
+      fp.inner.insertAdjacentHTML("beforeend",
+        '<button type="button" class="btn btn-secondary btn-sm" id="detReportBtn" style="align-self:flex-start;">' + RKIcons.get("shield") + '<span>Report Issue</span></button>'
+      );
+      fp.inner.querySelector("#detReportBtn").addEventListener("click", function () {
+        if (!RKCloud.getUser()) { RKStudioPanel.openAuthModal(getCtx()); return; }
+        const f = document.createElement("form");
+        f.className = "form-stack";
+        f.innerHTML =
+          '<div class="field"><label>Reason</label><div class="pill-picker">' +
+          ["Broken Link", "Crash / Bug", "Fake / Malware", "Wrong Info"].map(function (r, idx) {
+            return '<button type="button" class="pick-chip' + (idx === 0 ? " active" : "") + '" data-rr="' + r + '">' + r + "</button>";
+          }).join("") +
+          '</div></div><div class="field"><label>Details (Optional)</label><textarea id="repDet" placeholder="Kya problem hai?"></textarea></div>' +
+          '<button type="submit" class="btn btn-danger btn-full" id="repSub">Submit Report</button>';
+        let selReason = "Broken Link";
+        f.querySelectorAll("[data-rr]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            selReason = btn.getAttribute("data-rr");
+            f.querySelectorAll("[data-rr]").forEach(function (x) { x.classList.toggle("active", x === btn); });
+          });
+        });
+        f.addEventListener("submit", async function (ev) {
+          ev.preventDefault();
+          const btn = f.querySelector("#repSub");
+          btn.disabled = true;
+          try {
+            await RKCloud.submitAppReport(app, selReason, f.querySelector("#repDet").value);
+            RKUI.closeModal();
+            RKUI.toast("Report submitted", "ok");
+          } catch (e) { RKUI.toast(e.message || "Failed", "danger"); btn.disabled = false; }
+        });
+        RKUI.openModal({ title: "Report " + app.name, content: f, small: true });
+      });
+    }
   }
 
   function openOwnerUnlockModal() {
@@ -355,14 +443,73 @@
   }
 
   async function openModerationPage() {
-    const fp = openFullPage({ title: "Moderation Queue", hideFooter: true });
-    state.cloudApps = await RKCloud.fetchCloudApps(true); rebuildMergedApps();
-    const pending = state.cloudApps.filter(function (a) { return a.status === "pending"; });
-    fp.inner.innerHTML = pending.length ? pending.map(function (a, i) {
-      return '<div class="sub-card"><strong>' + RKUI.escapeHtml(a.name) + '</strong><div class="card-sub">' + RKUI.escapeHtml(formatMetaLine([a.category, a.version, a.size, "by " + a.authorName])) + '</div><div class="card-actions"><button type="button" class="btn btn-ok btn-sm btn-grow" data-ok="' + i + '">Approve</button><button type="button" class="btn btn-danger btn-sm" data-no="' + i + '">Delete</button></div></div>';
-    }).join("") : '<div class="empty-box">No pending community submissions.</div>';
-    fp.inner.querySelectorAll("[data-ok]").forEach(function (b) { b.addEventListener("click", async function () { await RKCloud.moderateCloudApp(pending[Number(b.getAttribute("data-ok"))].cloudId, { status: "approved" }); RKUI.toast("Approved", "ok"); fp.close(); syncAll(); }); });
-    fp.inner.querySelectorAll("[data-no]").forEach(function (b) { b.addEventListener("click", async function () { await RKCloud.deleteCloudApp(pending[Number(b.getAttribute("data-no"))].cloudId); RKUI.toast("Deleted", "warn"); fp.close(); syncAll(); }); });
+    const fp = openFullPage({ title: "Moderation & Reports", hideFooter: true });
+    let tab = "pending";
+    async function paint() {
+      fp.inner.innerHTML = '<div class="card-sub">Loading...</div>';
+      state.cloudApps = await RKCloud.fetchCloudApps(true);
+      rebuildMergedApps();
+      const pending = state.cloudApps.filter(function (a) { return a.status === "pending"; });
+      const reports = await RKCloud.fetchAppReports();
+      fp.inner.innerHTML =
+        '<div class="seg-tabs cols-2">' +
+        '<button type="button" class="seg-tab' + (tab === "pending" ? " active" : "") + '" data-mt="pending">Pending (' + pending.length + ')</button>' +
+        '<button type="button" class="seg-tab' + (tab === "reports" ? " active" : "") + '" data-mt="reports">Reports (' + reports.length + ')</button>' +
+        '</div><div id="modBody" class="form-stack"></div>';
+      fp.inner.querySelectorAll("[data-mt]").forEach(function (b) {
+        b.addEventListener("click", function () { tab = b.getAttribute("data-mt"); paint(); });
+      });
+      const body = fp.inner.querySelector("#modBody");
+      if (tab === "pending") {
+        body.innerHTML = pending.length ? pending.map(function (a, i) {
+          return '<div class="sub-card"><strong>' + RKUI.escapeHtml(a.name) + '</strong>' +
+            '<div class="card-sub">' + RKUI.escapeHtml(formatMetaLine([a.category, a.version, a.size, "by " + a.authorName])) + '</div>' +
+            '<div class="card-actions"><button type="button" class="btn btn-ok btn-sm btn-grow" data-ok="' + i + '">Approve</button>' +
+            '<button type="button" class="btn btn-secondary btn-sm" data-rej="' + i + '">Reject</button>' +
+            '<button type="button" class="btn btn-danger btn-sm" data-no="' + i + '">Delete</button></div></div>';
+        }).join("") : '<div class="empty-box">No pending community submissions.</div>';
+        body.querySelectorAll("[data-ok]").forEach(function (b) {
+          b.addEventListener("click", async function () {
+            await RKCloud.moderateCloudApp(pending[Number(b.getAttribute("data-ok"))].cloudId, { status: "approved", rejectReason: "" });
+            RKUI.toast("Approved", "ok"); paint(); syncAll();
+          });
+        });
+        body.querySelectorAll("[data-rej]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            const target = pending[Number(b.getAttribute("data-rej"))];
+            const f = document.createElement("form");
+            f.className = "form-stack";
+            f.innerHTML = '<div class="field"><label>Rejection Reason</label><input type="text" id="rejIn" required placeholder="e.g. Broken APK link" /></div><button type="submit" class="btn btn-danger btn-full">Confirm Reject</button>';
+            f.addEventListener("submit", async function (ev) {
+              ev.preventDefault();
+              await RKCloud.moderateCloudApp(target.cloudId, { status: "rejected", rejectReason: f.querySelector("#rejIn").value.trim() });
+              RKUI.closeModal(); RKUI.toast("Rejected", "warn"); paint(); syncAll();
+            });
+            RKUI.openModal({ title: "Reject " + target.name, content: f, small: true });
+          });
+        });
+        body.querySelectorAll("[data-no]").forEach(function (b) {
+          b.addEventListener("click", async function () {
+            await RKCloud.deleteCloudApp(pending[Number(b.getAttribute("data-no"))].cloudId);
+            RKUI.toast("Deleted", "warn"); paint(); syncAll();
+          });
+        });
+      } else {
+        body.innerHTML = reports.length ? reports.map(function (r, i) {
+          return '<div class="sub-card"><div class="dl-head"><strong>' + RKUI.escapeHtml(r.appName || "App") + '</strong><span class="pill-badge danger">' + RKUI.escapeHtml(r.reason || "Issue") + '</span></div>' +
+            (r.details ? '<div class="card-sub">' + RKUI.escapeHtml(r.details) + '</div>' : '') +
+            '<div class="card-sub">By ' + RKUI.escapeHtml(r.reporterName || "User") + '</div>' +
+            '<button type="button" class="btn btn-ok btn-sm" data-res-rep="' + i + '">Mark Resolved</button></div>';
+        }).join("") : '<div class="empty-box">No user reports.</div>';
+        body.querySelectorAll("[data-res-rep]").forEach(function (b) {
+          b.addEventListener("click", async function () {
+            await RKCloud.resolveAppReport(reports[Number(b.getAttribute("data-res-rep"))].id);
+            RKUI.toast("Report resolved", "ok"); paint();
+          });
+        });
+      }
+    }
+    paint();
   }
 
   function openManagePage() {
