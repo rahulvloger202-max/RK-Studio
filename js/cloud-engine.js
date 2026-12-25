@@ -34,13 +34,28 @@ window.RKCloud = (function () {
 
   function ensureSdk() {
     if (ready) return Promise.resolve(true);
-    if (typeof firebase !== "undefined") return Promise.resolve(init());
-    if (navigator.onLine === false) return Promise.resolve(false);
+    if (typeof firebase !== "undefined" && firebase.auth && firebase.firestore) {
+      return Promise.resolve(init());
+    }
     if (sdkPromise) return sdkPromise;
+    if (navigator.onLine === false) return Promise.resolve(false);
     const base = "https://www.gstatic.com/firebasejs/10.12.2/";
-    sdkPromise = loadScript(base + "firebase-app-compat.js")
-      .then(function () { return Promise.all([loadScript(base + "firebase-auth-compat.js"), loadScript(base + "firebase-firestore-compat.js")]); })
-      .then(function () { return init(); })
+    function ensureOne(src, check) {
+      if (check()) return Promise.resolve(true);
+      return loadScript(src);
+    }
+    sdkPromise = ensureOne(base + "firebase-app-compat.js", function () { return typeof firebase !== "undefined"; })
+      .then(function () {
+        return Promise.all([
+          ensureOne(base + "firebase-auth-compat.js", function () { return typeof firebase !== "undefined" && Boolean(firebase.auth); }),
+          ensureOne(base + "firebase-firestore-compat.js", function () { return typeof firebase !== "undefined" && Boolean(firebase.firestore); })
+        ]);
+      })
+      .then(function () {
+        const ok = init();
+        if (!ok) sdkPromise = null;
+        return ok;
+      })
       .catch(function () { sdkPromise = null; return false; });
     return sdkPromise;
   }
