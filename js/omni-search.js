@@ -37,12 +37,12 @@ window.RKOmniSearch = (function () {
     const parts = [];
     if (apps.length) {
       parts.push('<div class="omni-sec-head"><span>Apps &amp; Games (' + apps.length + ')</span></div><div class="fd-list">' + apps.map(function (a, i) {
-        return '<article class="fd-row" data-om-app="' + i + '"><div class="fd-app-ico">' + ctx.iconHtml(a) + '</div><div class="fd-row-body"><div class="fd-row-title">' + RKUI.escapeHtml(a.name) + '</div><div class="fd-row-meta">' + RKUI.escapeHtml([a.category, a.version, a.size].filter(Boolean).join(" • ")) + '</div></div><div class="fd-row-act"><button type="button" class="fd-get-btn" data-om-adl="' + i + '">' + RKIcons.get("download") + '<span>Get</span></button></div></article>';
+        return '<article class="fd-row" data-om-app="' + i + '"><div class="fd-app-ico">' + ctx.iconHtml(a) + '</div><div class="fd-row-body"><div class="fd-row-title">' + RKUI.escapeHtml(a.name) + '</div><div class="fd-row-meta">' + RKUI.escapeHtml([a.category, a.version, a.size].filter(Boolean).join(" • ")) + '</div></div><div class="fd-row-act"><button type="button" class="fd-mini-ico" data-om-acp="' + i + '" title="Copy Direct Link">' + RKIcons.get("link") + '</button><button type="button" class="fd-get-btn" data-om-adl="' + i + '">' + RKIcons.get("download") + '<span>Get</span></button></div></article>';
       }).join("") + '</div>');
     }
     if (pkgs.length) {
       parts.push('<div class="omni-sec-head"><span>PrimX Native APT</span><button type="button" class="fd-ghost-btn" id="omAllPx">See All</button></div><div class="fd-list">' + pkgs.map(function (pk, i) {
-        return '<article class="fd-row" data-om-px="' + i + '"><div class="fd-app-ico">' + RKIcons.generateAppLogo(pk.n, pk.c === "Compilers" ? "Compilers" : "Termux") + '</div><div class="fd-row-body"><div class="fd-row-title">' + RKUI.escapeHtml(pk.n) + '</div><div class="fd-row-meta mono">' + RKUI.escapeHtml([pk.v, RKUI.formatBytes(pk.s || 0), pk.c].filter(Boolean).join(" • ")) + '</div></div><div class="fd-row-act"><button type="button" class="fd-get-btn" data-om-pdl="' + i + '">' + RKIcons.get("download") + '<span>.DEB</span></button></div></article>';
+        return '<article class="fd-row" data-om-px="' + i + '"><div class="fd-app-ico">' + RKIcons.generateAppLogo(pk.n, pk.c === "Compilers" ? "Compilers" : "Termux") + '</div><div class="fd-row-body"><div class="fd-row-title">' + RKUI.escapeHtml(pk.n) + '</div><div class="fd-row-meta mono">' + RKUI.escapeHtml([pk.v, RKUI.formatBytes(pk.s || 0), pk.c].filter(Boolean).join(" • ")) + '</div></div><div class="fd-row-act"><button type="button" class="fd-mini-ico" data-om-pcp="' + i + '" title="Copy Direct .DEB Link">' + RKIcons.get("link") + '</button><button type="button" class="fd-get-btn" data-om-pdl="' + i + '">' + RKIcons.get("download") + '<span>.DEB</span></button></div></article>';
       }).join("") + '</div>');
     }
     if (mavens.length) {
@@ -52,7 +52,7 @@ window.RKOmniSearch = (function () {
     }
     if (repos.length) {
       parts.push('<div class="omni-sec-head"><span>Open World Repos</span></div><div class="fd-list">' + repos.map(function (ch, i) {
-        return '<article class="fd-row" data-om-ch="' + i + '"><div class="fd-app-ico">' + RKExplore.channelIconHtml(ch) + '</div><div class="fd-row-body"><div class="fd-row-title">' + RKUI.escapeHtml(ch.name) + '</div><div class="fd-row-meta mono">' + RKUI.escapeHtml(ch.slug) + '</div></div></article>';
+        return '<article class="fd-row" data-om-ch="' + i + '"><div class="fd-app-ico">' + RKExplore.channelIconHtml(ch) + '</div><div class="fd-row-body"><div class="fd-row-title">' + RKUI.escapeHtml(ch.name) + '</div><div class="fd-row-meta mono">' + RKUI.escapeHtml(ch.slug + (ch.assetCount ? (" • " + ch.assetCount + " pkg") : "")) + '</div></div></article>';
       }).join("") + '</div>');
     }
     if (!parts.length) parts.push('<div class="empty-box">No local match for "' + RKUI.escapeHtml(q) + '". Search live below.</div>');
@@ -61,6 +61,8 @@ window.RKOmniSearch = (function () {
     p.innerHTML = parts.join("");
 
     p.querySelectorAll("[data-om-app]").forEach(function (el) { el.addEventListener("click", function () { ctx.openApp(apps[Number(el.getAttribute("data-om-app"))]); }); });
+    p.querySelectorAll("[data-om-acp]").forEach(function (b) { b.addEventListener("click", function (e) { e.stopPropagation(); const a = apps[Number(b.getAttribute("data-om-acp"))]; if (a && a.downloadUrl) RKUI.copyText(a.downloadUrl, "Direct download link copied!"); }); });
+    p.querySelectorAll("[data-om-pcp]").forEach(function (b) { b.addEventListener("click", function (e) { e.stopPropagation(); const pk = pkgs[Number(b.getAttribute("data-om-pcp"))]; if (pk && pk.u) RKUI.copyText(pk.u, "Direct .DEB link copied!"); }); });
     p.querySelectorAll("[data-om-adl]").forEach(function (b) { b.addEventListener("click", function (e) { e.stopPropagation(); const a = apps[Number(b.getAttribute("data-om-adl"))]; ctx.startDownload({ name: a.name, version: a.version, url: a.downloadUrl, type: a.fileType || "APK", sizeText: a.size, cloudId: a.cloudId, githubRepo: a.githubRepo }); }); });
     p.querySelectorAll("[data-om-px]").forEach(function (el) { el.addEventListener("click", function () { RKPrimxPkgs.openPackageModal(pkgs[Number(el.getAttribute("data-om-px"))]); }); });
     p.querySelectorAll("[data-om-pdl]").forEach(function (b) { b.addEventListener("click", function (e) { e.stopPropagation(); RKPrimxPkgs.download(pkgs[Number(b.getAttribute("data-om-pdl"))]); }); });
