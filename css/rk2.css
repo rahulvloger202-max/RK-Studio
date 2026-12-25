@@ -374,3 +374,10 @@ main.omni-open .tab-panel { display: none !important; }
 .repo-chip-card { width: 224px; flex-shrink: 0; padding: 12px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; cursor: pointer; }
 .repo-chip-card:active { transform: scale(0.97); border-color: var(--accent); }
 .direct-url-box { padding: 8px 10px; border-radius: 10px; background: var(--surface-2); font-size: 0.72rem; white-space: nowrap; overflow-x: auto; user-select: all; color: var(--accent); }
+.ic-preset-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.ic-preset-btn { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 8px 4px; border-radius: 12px; background: var(--surface-2); border: 1.5px solid var(--line); color: var(--text); font-size: 0.68rem; font-weight: 700; cursor: pointer; }
+.ic-preset-btn svg { width: 38px; height: 38px; border-radius: 10px; }
+.ic-preset-btn.active { border-color: var(--accent); background: rgba(45, 140, 255, 0.14); }
+.pat-scope-grid { display: flex; flex-direction: column; gap: 8px; }
+.pat-scope-card { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); cursor: pointer; }
+.pat-scope-card input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--accent); flex-shrink: 0; }
