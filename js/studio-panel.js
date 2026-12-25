@@ -134,11 +134,11 @@ window.RKStudioPanel = (function () {
     RKUI.openModal({ title: "Developer Account", content: wrap, small: true });
   }
 
-  function openDeveloperHub(ctx) {
+  function openDeveloperHub(ctx, initialTab) {
     const user = RKCloud.getUser();
     if (!user) { openAuthModal(ctx); return; }
 
-    let activeTab = "apps";
+    let activeTab = initialTab || "apps";
     const fp = ctx.openFullPage({ title: "Developer Studio", hideFooter: true });
 
     function paint() {
@@ -221,87 +221,78 @@ window.RKStudioPanel = (function () {
   }
 
   function paintTokens(body) {
+    const curUser = RKCloud.getUser();
+    const PAT_SCOPES = [
+      { id: "read:catalog", title: "read:catalog", desc: "Read profile, apps & releases (whoami, list)", def: true },
+      { id: "upload:files", title: "upload:files", desc: "Direct upload APK, ZIP, icons & screenshots", def: true },
+      { id: "publish:releases", title: "publish:releases", desc: "Create new apps & push version updates", def: true },
+      { id: "delete:apps", title: "delete:apps", desc: "Delete your published apps from RKStudio", def: false },
+      { id: "manage:repos", title: "manage:repos", desc: "Add, sync & unlink GitHub repositories", def: false }
+    ];
+    if (curUser && curUser.isAdmin) PAT_SCOPES.push({ id: "admin:catalog", title: "admin:catalog", desc: "Admin: approve apps & official catalog", def: false });
+    let expDays = 90;
+    const cliUrl = location.origin + location.pathname.replace(/index\.html$/, "") + "tools/rkctl.py";
+    const installCmd = 'curl -fsSL "' + cliUrl + '" -o "$PREFIX/bin/rkctl" && chmod +x "$PREFIX/bin/rkctl"';
     body.innerHTML =
-      '<div class="sub-card">' +
-        '<strong>Generate Cloud PAT Token</strong>' +
-        '<p class="card-sub">Use in Termux / CI to upload APKs directly to RKStudio Cloud.</p>' +
-        '<div class="field"><label>Token Name</label><input type="text" id="patLblIn" placeholder="e.g. Termux Upload" /></div>' +
-        '<div class="scope-list">' +
-          '<label class="scope-item"><input type="checkbox" value="read:catalog" checked /><span>read:catalog</span></label>' +
-          '<label class="scope-item"><input type="checkbox" value="publish:releases" checked /><span>publish:releases</span></label>' +
-        "</div>" +
-        '<button type="button" class="btn btn-primary btn-full" id="patCreateBtn">' + RKIcons.get("key") + "<span>Generate Token</span></button>" +
-        '<div id="patRevealBox" class="form-stack hidden"></div>' +
-      "</div>" +
-      '<div id="patListWrap" class="form-stack"><div class="card-sub">Loading tokens...</div></div>';
-
+      '<div class="sub-card"><div class="dl-head"><strong>Generate Fine-Grained PAT Token</strong><span class="pill-badge cobalt">CLI &amp; App API</span></div>' +
+      '<p class="card-sub">GitHub PAT jaisa token banao — Termux (rkctl) ya Android app me paste karke apps publish, upload, delete &amp; repos manage karo.</p>' +
+      '<div class="field"><label>Token Name *</label><input type="text" id="patLblIn" placeholder="e.g. PrimX-IDE App / Termux CLI" /></div>' +
+      '<div class="field"><label>Expiration</label><div class="pill-picker" id="patExpPick">' +
+        '<button type="button" class="pick-chip" data-exp="7">7 Days</button><button type="button" class="pick-chip" data-exp="30">30 Days</button>' +
+        '<button type="button" class="pick-chip active" data-exp="90">90 Days</button><button type="button" class="pick-chip" data-exp="0">No Expiry</button>' +
+      '</div></div>' +
+      '<div class="field"><label>Token Permissions (Scopes)</label><div class="pat-scope-grid">' +
+        PAT_SCOPES.map(function (sc) { return '<label class="pat-scope-card"><input type="checkbox" value="' + sc.id + '"' + (sc.def ? ' checked' : '') + ' /><div style="min-width:0;flex:1;"><strong class="mono">' + sc.title + '</strong><div class="card-sub">' + sc.desc + '</div></div></label>'; }).join("") +
+      '</div></div>' +
+      '<button type="button" class="btn btn-primary btn-full" id="patCreateBtn">' + RKIcons.get("key") + '<span>Generate Personal Access Token</span></button>' +
+      '<div id="patRevealBox" class="form-stack hidden"></div></div>' +
+      '<div class="sub-card"><div class="dl-head"><strong>Termux / PrimX Terminal CLI (rkctl)</strong><span class="pill-badge ok">1-Line Install</span></div>' +
+      '<pre class="code-box">' + RKUI.escapeHtml(installCmd) + '</pre>' +
+      '<div class="card-actions"><button type="button" class="btn btn-secondary btn-sm btn-grow" id="patCpCli">' + RKIcons.get("terminal") + '<span>Copy Install</span></button><button type="button" class="btn btn-secondary btn-sm" id="patCpApi">' + RKIcons.get("link") + '<span>API URL</span></button></div></div>' +
+      '<div class="ps-sec-title"><span>Active Tokens</span></div><div id="patListWrap" class="form-stack"><div class="card-sub">Loading tokens...</div></div>';
+    body.querySelectorAll("#patExpPick [data-exp]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        expDays = Number(b.getAttribute("data-exp") || 0);
+        body.querySelectorAll("#patExpPick [data-exp]").forEach(function (x) { x.classList.toggle("active", x === b); });
+      });
+    });
+    body.querySelector("#patCpCli").addEventListener("click", function () { RKUI.copyText(installCmd, "Termux rkctl install command copied!"); });
+    body.querySelector("#patCpApi").addEventListener("click", function () { RKUI.copyText(RKCloud.MASTER_API + "/api/v1", "API Base URL copied!"); });
     async function loadList() {
       const listEl = body.querySelector("#patListWrap");
       try {
         const toks = await RKCloud.listCloudTokens();
-        if (!toks.length) {
-          listEl.innerHTML = '<div class="empty-box">No active tokens.</div>';
-          return;
-        }
+        if (!toks.length) { listEl.innerHTML = '<div class="empty-box">No active tokens yet.</div>'; return; }
+        const now = Date.now();
         listEl.innerHTML = toks.map(function (t) {
-          return (
-            '<div class="update-row">' +
-              '<div style="min-width:0;flex:1;"><strong>' + RKUI.escapeHtml(t.label) + '</strong><div class="card-sub mono">' + RKUI.escapeHtml(t.prefix) + "</div></div>" +
-              '<button type="button" class="btn btn-danger btn-sm" data-pat-rev="' + RKUI.escapeHtml(t.id) + '">Revoke</button>' +
-            "</div>"
-          );
+          const exp = Number(t.expiresAt || 0), isExp = exp > 0 && now > exp;
+          const expTxt = exp > 0 ? (isExp ? "Expired" : ("Exp " + RKUI.formatDate(new Date(exp).toISOString()))) : "No Expiry";
+          return '<div class="sub-card" style="padding:12px;"><div class="dl-head"><div style="min-width:0;flex:1;"><strong>' + RKUI.escapeHtml(t.label) + '</strong><div class="card-sub mono">' + RKUI.escapeHtml(t.prefix) + ' &bull; ' + RKUI.escapeHtml(expTxt) + '</div></div><button type="button" class="btn btn-danger btn-sm" data-pat-rev="' + RKUI.escapeHtml(t.id) + '">Revoke</button></div><div class="badge-row" style="margin-top:6px;">' + (isExp ? '<span class="pill-badge danger">Expired</span>' : '') + (Array.isArray(t.scopes) ? t.scopes : []).map(function (sc) { return '<span class="pill-badge ' + (sc === "delete:apps" || sc === "admin:catalog" ? "orange" : "cobalt") + '">' + RKUI.escapeHtml(sc) + '</span>'; }).join("") + '</div></div>';
         }).join("");
-
         listEl.querySelectorAll("[data-pat-rev]").forEach(function (b) {
           b.addEventListener("click", async function () {
             b.disabled = true;
-            try {
-              await RKCloud.revokeCloudToken(b.getAttribute("data-pat-rev"));
-              RKUI.toast("Token revoked", "warn");
-              loadList();
-            } catch (err) {
-              RKUI.toast(err.message, "danger");
-              b.disabled = false;
-            }
+            try { await RKCloud.revokeCloudToken(b.getAttribute("data-pat-rev")); RKUI.toast("Token revoked", "warn"); loadList(); }
+            catch (err) { RKUI.toast(err.message, "danger"); b.disabled = false; }
           });
         });
-      } catch (err) {
-        listEl.innerHTML = '<div class="card-sub">' + RKUI.escapeHtml(err.message) + "</div>";
-      }
+      } catch (err) { listEl.innerHTML = '<div class="card-sub">' + RKUI.escapeHtml(err.message) + '</div>'; }
     }
-
     body.querySelector("#patCreateBtn").addEventListener("click", async function () {
-      const btn = body.querySelector("#patCreateBtn");
-      const lbl = body.querySelector("#patLblIn").value.trim() || "Termux CLI";
-      const scopes = Array.from(body.querySelectorAll('.scope-list input:checked')).map(function (c) { return c.value; });
+      const btn = body.querySelector("#patCreateBtn"), lbl = body.querySelector("#patLblIn").value.trim() || "Termux / App PAT";
+      const scopes = Array.from(body.querySelectorAll('.pat-scope-grid input:checked')).map(function (c) { return c.value; });
+      if (!scopes.length) { RKUI.toast("Select at least 1 permission", "warn"); return; }
       btn.disabled = true;
       try {
-        const res = await RKCloud.createCloudToken(lbl, scopes);
-        const rev = body.querySelector("#patRevealBox");
-        rev.classList.remove("hidden");
-        rev.innerHTML =
-          '<div class="card-sub" style="color:var(--ok);">Copy now — shown only once:</div>' +
-          '<pre class="code-box">' + RKUI.escapeHtml(res.secret) + "</pre>" +
-          '<div class="card-actions">' +
-            '<button type="button" class="btn btn-primary btn-sm btn-grow" id="patCpNew">' + RKIcons.get("copy") + "<span>Copy</span></button>" +
-            '<button type="button" class="btn btn-secondary btn-sm" id="patVerNew">Verify Live</button>' +
-          "</div>";
-        rev.querySelector("#patCpNew").addEventListener("click", function () { RKUI.copyText(res.secret, "PAT copied"); });
-        rev.querySelector("#patVerNew").addEventListener("click", async function () {
-          try {
-            await RKCloud.verifyPatOnServer(res.secret);
-            RKUI.toast("Token verified on Master API", "ok");
-          } catch (e) { RKUI.toast(e.message, "danger"); }
-        });
-        body.querySelector("#patLblIn").value = "";
-        loadList();
-      } catch (err) {
-        RKUI.toast(err.message, "danger");
-      } finally {
-        btn.disabled = false;
-      }
+        const res = await RKCloud.createCloudToken(lbl, scopes, expDays);
+        const rev = body.querySelector("#patRevealBox"); rev.classList.remove("hidden");
+        rev.innerHTML = '<div class="card-sub" style="color:var(--ok);font-weight:700;">Token generated — copy now:</div><pre class="code-box">' + RKUI.escapeHtml(res.secret) + '</pre><div class="card-actions"><button type="button" class="btn btn-primary btn-sm btn-grow" id="patCpNew">' + RKIcons.get("copy") + '<span>Copy Token</span></button><button type="button" class="btn btn-secondary btn-sm" id="patCpLogin">' + RKIcons.get("terminal") + '<span>CLI Login</span></button><button type="button" class="btn btn-secondary btn-sm" id="patVerNew">Verify</button></div>';
+        rev.querySelector("#patCpNew").addEventListener("click", function () { RKUI.copyText(res.secret, "PAT token copied!"); });
+        rev.querySelector("#patCpLogin").addEventListener("click", function () { RKUI.copyText('rkctl login "' + res.secret + '"', "CLI login copied!"); });
+        rev.querySelector("#patVerNew").addEventListener("click", async function () { try { const v = await RKCloud.verifyPatOnServer(res.secret); RKUI.toast("Verified (" + (v.email || "OK") + ")", "ok"); } catch (e) { RKUI.toast(e.message, "danger"); } });
+        body.querySelector("#patLblIn").value = ""; loadList();
+      } catch (err) { RKUI.toast(err.message, "danger"); } finally { btn.disabled = false; }
     });
-
     loadList();
   }
 
@@ -390,18 +381,21 @@ window.RKStudioPanel = (function () {
     draw();
   }
 
-  function openPublishPage(ctx, editApp, forceOwnerMode) {
+  function openPublishPage(ctx, editApp, forceOwnerMode, prefill) {
     const ownerUnlocked = RKGithub.loadConfig().connected;
     const cloudUser = RKCloud.getUser();
-    const a = editApp || {};
-    const isEdit = Boolean(a.id);
+    const pf = prefill || {};
+    const a = editApp ? Object.assign({}, editApp) : Object.assign({}, pf);
+    const isEdit = Boolean(editApp && editApp.id);
 
     let target = "cloud";
     if (isEdit) target = a.source === "cloud" ? "cloud" : "github";
-    else if (cloudUser) target = "cloud";
     else if (forceOwnerMode && ownerUnlocked) target = "github";
-    else if (ownerUnlocked) target = "github";
+    else if (ownerUnlocked && !cloudUser) target = "github";
+    else if (cloudUser) target = "cloud";
     else { openAuthModal(ctx); return; }
+    const bothTargets = !isEdit && ownerUnlocked && Boolean(cloudUser);
+    const defaultAuthor = a.authorName || (cloudUser ? cloudUser.name : (ownerUnlocked ? "Royan Alk" : ""));
     if (target === "cloud") RKCloud.warmUpMasterApi();
 
     let iconData = a.iconUrl || "";
@@ -422,6 +416,7 @@ window.RKStudioPanel = (function () {
     });
 
     fp.inner.innerHTML =
+      (bothTargets ? '<div class="seg-tabs cols-2" id="pubTargetTabs"><button type="button" class="seg-tab' + (target === "github" ? " active" : "") + '" data-pt="github">' + RKIcons.get("repo") + '<span>GitHub Catalog</span></button><button type="button" class="seg-tab' + (target === "cloud" ? " active" : "") + '" data-pt="cloud">' + RKIcons.get("upload") + '<span>RK Cloud</span></button></div>' : "") +
       '<div class="fp-icon-stage">' +
         '<button type="button" class="fp-icon-box" id="pubIconBox" aria-label="App Icon"></button>' +
         '<span class="fp-icon-hint" id="pubIconHint">APK chunte hi asli icon khud lag jayega (ya tap karke badlo)</span>' +
@@ -452,9 +447,14 @@ window.RKStudioPanel = (function () {
         '<div class="card-actions" id="pubProgAct"><button type="button" class="btn btn-danger btn-sm" id="pubCancelUpBtn">Cancel</button></div>' +
       "</div>" +
       '<div class="form-grid-2">' +
-        '<div class="field"><label>Name *</label><input type="text" id="pubName" value="' + RKUI.escapeHtml(a.name || "") + '" placeholder="App / Game Name" /></div>' +
-        '<div class="field"><label>Version</label><input type="text" id="pubVer" value="' + RKUI.escapeHtml(a.version || "") + '" placeholder="v1.0" /></div>' +
+      '<div class="field"><label>App / Tool Name *</label><input type="text" id="pubName" value="' + RKUI.escapeHtml(a.name || "") + '" placeholder="e.g. PrimX-IDE" /></div>' +
+      '<div class="field"><label>Version</label><input type="text" id="pubVer" value="' + RKUI.escapeHtml(a.version || "") + '" placeholder="v1.0" /></div>' +
       "</div>" +
+      '<div class="form-grid-2">' +
+      '<div class="field"><label>Developer / Your Name</label><input type="text" id="pubAuthor" value="' + RKUI.escapeHtml(defaultAuthor) + '" placeholder="Your public name" /></div>' +
+      '<div class="field"><label>Package ID (App Connect)</label><input type="text" id="pubPkgId" class="mono-in" value="' + RKUI.escapeHtml(a.packageId || "") + '" placeholder="com.your.app" /></div>' +
+      "</div>" +
+      '<div class="field"><label>Version Code (Auto-Update)</label><input type="number" id="pubVerCode" class="mono-in" value="' + RKUI.escapeHtml(a.versionCode ? String(a.versionCode) : "") + '" placeholder="e.g. 10" /></div>' +
       '<div class="field"><label>About — Ye kya kaam karta hai?</label><textarea id="pubDesc" placeholder="Apne app, game ya tool ke baare mein likho...">' + RKUI.escapeHtml(a.description || "") + "</textarea></div>" +
       '<div class="field"><label>What\'s New / Changelog (Optional)</label><input type="text" id="pubLog" value="' + RKUI.escapeHtml(a.changelog || "") + '" placeholder="New features, bug fixes..." /></div>' +
       '<div class="field">' +
@@ -472,6 +472,9 @@ window.RKStudioPanel = (function () {
     const nameIn = root.querySelector("#pubName");
     const verIn = root.querySelector("#pubVer");
     const urlIn = root.querySelector("#pubUrl");
+    const authorIn = root.querySelector("#pubAuthor");
+    const pkgIdIn = root.querySelector("#pubPkgId");
+    const verCodeIn = root.querySelector("#pubVerCode");
     const descIn = root.querySelector("#pubDesc");
     const logIn = root.querySelector("#pubLog");
     const ghIn = root.querySelector("#pubGhRepo");
@@ -503,7 +506,14 @@ window.RKStudioPanel = (function () {
     }
 
     function paintCatChips() {
-      root.querySelectorAll("#pubCatPick [data-pcat]").forEach(function (b) {
+      root.querySelectorAll("#pubTargetTabs [data-pt]").forEach(function (tb) {
+      tb.addEventListener("click", function () {
+        target = tb.getAttribute("data-pt") || "cloud";
+        if (target === "cloud") RKCloud.warmUpMasterApi();
+        root.querySelectorAll("#pubTargetTabs [data-pt]").forEach(function (x) { x.classList.toggle("active", x === tb); });
+      });
+    });
+    root.querySelectorAll("#pubCatPick [data-pcat]").forEach(function (b) {
         b.classList.toggle("active", b.getAttribute("data-pcat") === selCat);
       });
     }
@@ -651,7 +661,7 @@ window.RKStudioPanel = (function () {
               sFill.style.width = tp + "%";
             });
             hostedUrl = res.downloadUrl;
-          } else if (cloudUser) {
+          } else if (target === "cloud" && cloudUser) {
             try {
               const bin = atob(comp.base64);
               const arr = new Uint8Array(bin.length);
@@ -783,6 +793,9 @@ window.RKStudioPanel = (function () {
         const cleanGhRepo = ghIn ? (RKExplore.parseRepoSlug(ghIn.value) || ghIn.value.trim()) : (a.githubRepo || "");
         const item = {
           name: name, version: newVer, category: selCat, fileType: selType,
+          authorName: (authorIn && authorIn.value.trim()) || defaultAuthor || "Developer",
+          packageId: pkgIdIn ? pkgIdIn.value.trim() : (a.packageId || ""),
+          versionCode: (verCodeIn && Number(verCodeIn.value)) ? Number(verCodeIn.value) : Number(a.versionCode || 0),
           size: sizeIn.value.trim(), featured: isFeatured, isOfficial: target === "github",
           resubmit: a.status === "rejected", iconUrl: iconData, screenshots: screenshots,
           sha256: sha256, downloadUrl: newUrl, githubRepo: cleanGhRepo,
