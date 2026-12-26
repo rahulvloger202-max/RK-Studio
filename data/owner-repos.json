@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-25T22:36:01Z",
+  "updatedAt": "2026-12-26T05:06:20Z",
   "owner": "rahulvloger202-max",
   "repos": [
     {
@@ -110,10 +110,10 @@
       "forks": 0,
       "branch": "main",
       "htmlUrl": "https://github.com/rahulvloger202-max/primx-packages",
-      "updatedAt": "2026-12-24T02:30:33Z",
-      "latestTag": "apt-arm64-2",
-      "aptDebCount": 1697,
-      "assetCount": 1710,
+      "updatedAt": "2026-12-26T02:22:53Z",
+      "latestTag": "apt-arm64-3",
+      "aptDebCount": 1803,
+      "assetCount": 1816,
       "assets": [
         {
           "name": "primx_bootstrap_arm64.zip",
@@ -162,35 +162,35 @@
         {
           "name": "factory_done.txt",
           "tag": "latest-log",
-          "size": 8269,
-          "sizeText": "8.1 KB",
+          "size": 9116,
+          "sizeText": "8.9 KB",
           "fileType": "BIN",
           "category": "Tools",
-          "downloads": 0,
+          "downloads": 1,
           "url": "https://github.com/rahulvloger202-max/primx-packages/releases/download/latest-log/factory_done.txt",
-          "updatedAt": "2026-12-25T21:12:00Z"
+          "updatedAt": "2026-12-26T02:24:12Z"
         },
         {
           "name": "factory_failed.txt",
           "tag": "latest-log",
-          "size": 2119,
-          "sizeText": "2.1 KB",
+          "size": 2455,
+          "sizeText": "2.4 KB",
           "fileType": "BIN",
           "category": "Tools",
-          "downloads": 0,
+          "downloads": 1,
           "url": "https://github.com/rahulvloger202-max/primx-packages/releases/download/latest-log/factory_failed.txt",
-          "updatedAt": "2026-12-25T21:12:00Z"
+          "updatedAt": "2026-12-26T02:24:12Z"
         },
         {
           "name": "factory_status.txt",
           "tag": "latest-log",
-          "size": 10697,
-          "sizeText": "10.4 KB",
+          "size": 18692,
+          "sizeText": "18.3 KB",
           "fileType": "BIN",
           "category": "Tools",
-          "downloads": 0,
+          "downloads": 1,
           "url": "https://github.com/rahulvloger202-max/primx-packages/releases/download/latest-log/factory_status.txt",
-          "updatedAt": "2026-12-25T21:12:00Z"
+          "updatedAt": "2026-12-26T02:24:12Z"
         },
         {
           "name": "primx_dev_status.txt",
@@ -272,7 +272,7 @@
       "forks": 0,
       "branch": "main",
       "htmlUrl": "https://github.com/rahulvloger202-max/RK-Studio",
-      "updatedAt": "2026-12-25T21:39:20Z",
+      "updatedAt": "2026-12-26T02:39:55Z",
       "latestTag": "rk-uploads-v6.1",
       "aptDebCount": 0,
       "assetCount": 5,
