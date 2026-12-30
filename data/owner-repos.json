@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-30T05:32:35Z",
+  "updatedAt": "2026-12-30T13:51:27Z",
   "owner": "rahulvloger202-max",
   "repos": [
     {
@@ -130,8 +130,8 @@
       "htmlUrl": "https://github.com/rahulvloger202-max/primx-packages",
       "updatedAt": "2026-12-26T02:22:53Z",
       "latestTag": "apt-arm64-3",
-      "aptDebCount": 2229,
-      "assetCount": 2242,
+      "aptDebCount": 2231,
+      "assetCount": 2244,
       "assets": [
         {
           "name": "primx_bootstrap_arm64.zip",
@@ -180,13 +180,13 @@
         {
           "name": "factory_done.txt",
           "tag": "latest-log",
-          "size": 12599,
+          "size": 12611,
           "sizeText": "12.3 KB",
           "fileType": "BIN",
           "category": "Tools",
-          "downloads": 1,
+          "downloads": 0,
           "url": "https://github.com/rahulvloger202-max/primx-packages/releases/download/latest-log/factory_done.txt",
-          "updatedAt": "2026-12-29T21:18:54Z"
+          "updatedAt": "2026-12-30T12:17:16Z"
         },
         {
           "name": "factory_failed.txt",
@@ -195,20 +195,20 @@
           "sizeText": "3.2 KB",
           "fileType": "BIN",
           "category": "Tools",
-          "downloads": 1,
+          "downloads": 0,
           "url": "https://github.com/rahulvloger202-max/primx-packages/releases/download/latest-log/factory_failed.txt",
-          "updatedAt": "2026-12-29T21:18:54Z"
+          "updatedAt": "2026-12-30T12:17:16Z"
         },
         {
           "name": "factory_status.txt",
           "tag": "latest-log",
-          "size": 419,
-          "sizeText": "419 B",
+          "size": 313,
+          "sizeText": "313 B",
           "fileType": "BIN",
           "category": "Tools",
           "downloads": 0,
           "url": "https://github.com/rahulvloger202-max/primx-packages/releases/download/latest-log/factory_status.txt",
-          "updatedAt": "2026-12-29T21:18:54Z"
+          "updatedAt": "2026-12-30T12:17:16Z"
         },
         {
           "name": "primx_dev_status.txt",
@@ -290,7 +290,7 @@
       "forks": 0,
       "branch": "main",
       "htmlUrl": "https://github.com/rahulvloger202-max/RK-Studio",
-      "updatedAt": "2026-12-30T03:03:05Z",
+      "updatedAt": "2026-12-30T12:20:16Z",
       "latestTag": "rk-uploads-v6.1",
       "aptDebCount": 0,
       "assetCount": 5,
