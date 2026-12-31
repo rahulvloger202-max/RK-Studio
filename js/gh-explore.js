@@ -6,7 +6,7 @@ window.RKExplore = (function () {
   const LANG_COLORS = { Java: "#b07219", Kotlin: "#a97bff", JavaScript: "#f1e05a", TypeScript: "#3178c6", Shell: "#89e051", Python: "#3572a5", "C++": "#f34b7d", C: "#555555", Rust: "#dea584", Go: "#00add8", Dart: "#00b4ab" };
 
   const OFFICIAL_CHANNELS = [
-    { slug: "rahulvloger202-max/RK-Studio", name: "RKStudio & PrimX-IDE", owner: "rahulvloger202-max", avatar: "builtin:primx", category: "IDEs", description: "Official PrimX-IDE APK releases, RKStudio Store catalog, and on-device Android tools.", language: "Java", branch: "main", official: true },
+    { slug: "rahulvloger202-max/RK-Studio", name: "RK-Studio & PrimX-IDE", owner: "rahulvloger202-max", avatar: "builtin:primx", category: "IDEs", description: "Official PrimX-IDE APK releases, RK-Studio Store catalog, and on-device Android tools.", language: "Java", branch: "main", official: true },
     { slug: "rahulvloger202-max/primx-packages", name: "PrimX Native APT", owner: "rahulvloger202-max", avatar: "builtin:primx", category: "Termux", description: "100% Native com.primx arm64 Termux bootstrap (zero PRoot) and live auto-sharded APT packages.", language: "Shell", branch: "main", official: true },
     { slug: "rahulvloger202-max/termux-packages", name: "PrimX Termux Builder", owner: "rahulvloger202-max", avatar: "builtin:primx", category: "Termux", description: "Source recipes & ARM64 cross-compilation factory for native com.primx packages.", language: "Shell", branch: "master", official: true },
     { slug: "rahulvloger202-max/PrimX-Daemon", name: "PrimX Daemon", owner: "rahulvloger202-max", avatar: "builtin:primx", category: "Tools", description: "Privileged wireless ADB pairing & W^X bypass daemon for Android 14/15.", language: "Java", branch: "main", official: true },
@@ -277,7 +277,7 @@ window.RKExplore = (function () {
 
     const joinBtn = box.querySelector("#ghModJoinBtn");
     joinBtn.addEventListener("click", async function () {
-      if (official) { RKUI.toast("Official RKStudio repo", "ok"); return; }
+      if (official) { RKUI.toast("Official RK-Studio repo", "ok"); return; }
       if (connected) { disconnectChannel(repo.fullName); connected = false; joinBtn.classList.remove("joined"); joinBtn.innerHTML = RKIcons.get("plus") + "<span>Pin</span>"; RKUI.toast("Unpinned", "warn"); }
       else { await connectChannel(repo); connected = true; joinBtn.classList.add("joined"); joinBtn.innerHTML = RKIcons.get("check") + "<span>Pinned</span>"; RKUI.toast("Pinned to Open World!", "ok"); }
     });
