@@ -55,7 +55,7 @@ echo "[1/4] Creating Draft Release ($OWNER/$REPO -> $DRAFT_TAG)..."
 REL_JSON="$(curl -sS -X POST \
   -H "Authorization: Bearer $TOKEN" \
   -H "Accept: application/vnd.github+json" \
-  -d "{\"tag_name\":\"$DRAFT_TAG\",\"name\":\"$APP_NAME $APP_VER\",\"draft\":true,\"body\":\"Direct RKStudio upload ($SIZE_MB)\"}" \
+  -d "{\"tag_name\":\"$DRAFT_TAG\",\"name\":\"$APP_NAME $APP_VER\",\"draft\":true,\"body\":\"Direct RK-Studio upload ($SIZE_MB)\"}" \
   "https://api.github.com/repos/$OWNER/$REPO/releases")"
 REL_ID="$(printf "%s" "$REL_JSON" | sed -n 's/.*"id":[[:space:]]*\([0-9]*\).*/\1/p' | head -n 1)"
 
