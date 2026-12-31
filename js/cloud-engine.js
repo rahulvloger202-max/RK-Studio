@@ -34,28 +34,13 @@ window.RKCloud = (function () {
 
   function ensureSdk() {
     if (ready) return Promise.resolve(true);
-    if (typeof firebase !== "undefined" && firebase.auth && firebase.firestore) {
-      return Promise.resolve(init());
-    }
-    if (sdkPromise) return sdkPromise;
+    if (typeof firebase !== "undefined") return Promise.resolve(init());
     if (navigator.onLine === false) return Promise.resolve(false);
+    if (sdkPromise) return sdkPromise;
     const base = "https://www.gstatic.com/firebasejs/10.12.2/";
-    function ensureOne(src, check) {
-      if (check()) return Promise.resolve(true);
-      return loadScript(src);
-    }
-    sdkPromise = ensureOne(base + "firebase-app-compat.js", function () { return typeof firebase !== "undefined"; })
-      .then(function () {
-        return Promise.all([
-          ensureOne(base + "firebase-auth-compat.js", function () { return typeof firebase !== "undefined" && Boolean(firebase.auth); }),
-          ensureOne(base + "firebase-firestore-compat.js", function () { return typeof firebase !== "undefined" && Boolean(firebase.firestore); })
-        ]);
-      })
-      .then(function () {
-        const ok = init();
-        if (!ok) sdkPromise = null;
-        return ok;
-      })
+    sdkPromise = loadScript(base + "firebase-app-compat.js")
+      .then(function () { return Promise.all([loadScript(base + "firebase-auth-compat.js"), loadScript(base + "firebase-firestore-compat.js")]); })
+      .then(function () { return init(); })
       .catch(function () { sdkPromise = null; return false; });
     return sdkPromise;
   }
@@ -278,8 +263,6 @@ window.RKCloud = (function () {
       sha256: String(d.sha256 || ""),
       downloadUrl: String(d.downloadUrl || ""),
       githubRepo: String(d.githubRepo || ""),
-      packageId: String(d.packageId || ""),
-      versionCode: Number(d.versionCode || 0),
       description: String(d.description || ""),
       changelog: String(d.changelog || ""),
       authorUid: String(d.authorUid || ""),
@@ -350,8 +333,6 @@ window.RKCloud = (function () {
       sha256: String(item.sha256 || ""),
       downloadUrl: String(item.downloadUrl || "").trim(),
       githubRepo: String(item.githubRepo || "").trim(),
-      packageId: String(item.packageId || "").trim(),
-      versionCode: Number(item.versionCode || 0),
       description: String(item.description || "").trim(),
       changelog: String(item.changelog || "").trim(),
       track: String(item.track || "production"),
@@ -359,7 +340,6 @@ window.RKCloud = (function () {
       updatedAt: now
     };
 
-    if (item.authorName) record.authorName = String(item.authorName).trim();
     if (existingCloudId) {
       if (currentUser.isAdmin) {
         if (item.featured !== undefined) record.featured = Boolean(item.featured);
@@ -375,7 +355,7 @@ window.RKCloud = (function () {
     }
 
     record.authorUid = currentUser.uid;
-    record.authorName = String(item.authorName || currentUser.name || "Developer").trim();
+    record.authorName = currentUser.name;
     record.authorEmail = currentUser.email;
     record.status = currentUser.isAdmin ? "approved" : "pending";
     record.featured = Boolean(currentUser.isAdmin && item.featured);
@@ -552,27 +532,18 @@ window.RKCloud = (function () {
     return list;
   }
 
-  const ALLOWED_SCOPES = ["read:catalog", "upload:files", "publish:releases", "delete:apps", "manage:repos", "admin:catalog"];
-
-  async function createCloudToken(label, scopes, expiresInDays) {
+  async function createCloudToken(label, scopes) {
     if (!isReady() || !currentUser) throw new Error("Sign in first.");
     const raw = "rk_pat_" + randomHex(20);
     const hash = await sha256Hex(raw);
-    const cleanScopes = (Array.isArray(scopes) ? scopes : []).filter(function (sc) {
-      if (ALLOWED_SCOPES.indexOf(sc) === -1) return false;
-      if (sc === "admin:catalog" && !currentUser.isAdmin) return false;
-      return true;
-    });
-    if (!cleanScopes.length) throw new Error("Select at least one permission scope.");
-    const days = Math.max(0, Number(expiresInDays || 0));
-    const now = Date.now();
     const entry = {
-      ownerUid: currentUser.uid, ownerName: currentUser.name, ownerEmail: currentUser.email,
-      isAdmin: Boolean(currentUser.isAdmin),
-      label: String(label || "Termux / App PAT").trim().slice(0, 50),
+      ownerUid: currentUser.uid,
+      ownerEmail: currentUser.email,
+      label: String(label || "Termux CLI").trim().slice(0, 50),
       prefix: raw.slice(0, 14) + "..." + raw.slice(-4),
-      scopes: cleanScopes, revoked: false, createdAt: now,
-      expiresAt: days > 0 ? (now + days * 86400000) : 0, lastUsedAt: 0
+      scopes: Array.isArray(scopes) && scopes.length ? scopes : ["read:catalog", "publish:releases"],
+      revoked: false,
+      createdAt: Date.now()
     };
     await db.collection("tokens").doc(hash).set(entry);
     return { id: hash, secret: raw, entry: entry };
