@@ -22,7 +22,7 @@ jobs:
           python3 - <<'PY'
           import datetime, json, os, re, urllib.request, xml.etree.ElementTree as ET
 
-          NOW = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+          NOW = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
           REPOS = {
               "central": "https://repo1.maven.org/maven2",
               "google": "https://dl.google.com/dl/android/maven2",
@@ -123,4 +123,8 @@ jobs:
           git config user.name "RK Hub Bot"
           git config user.email "actions@users.noreply.github.com"
           git add data/catalog.json data/maven-catalog.json
-          git diff --cached --quiet || (git commit -m "Auto-sync latest Maven & release versions" && git push)
+          if ! git diff --cached --quiet; then
+            git commit -m "Auto-sync latest Maven & release versions"
+            git pull --rebase origin main || true
+            git push origin main
+          fi
