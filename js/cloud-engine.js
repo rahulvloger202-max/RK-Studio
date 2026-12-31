@@ -2,129 +2,67 @@ window.RKCloud = (function () {
   "use strict";
 
   const CFG = window.RK_CONFIG || {};
+  const FB = CFG.firebase || {};
+  const API_KEY = String(FB.apiKey || "").trim();
+  const PROJECT_ID = String(FB.projectId || "").trim();
   const MASTER_API = String(CFG.masterApi || "https://rk-studio-api.onrender.com").replace(/\/+$/, "");
+  const FS_DOCS = "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(PROJECT_ID) + "/databases/(default)/documents";
   const ADMIN_EMAILS = (Array.isArray(CFG.adminEmails) && CFG.adminEmails.length
     ? CFG.adminEmails
     : [CFG.adminEmail || "r45774092@gmail.com"])
     .map(function (e) { return String(e || "").toLowerCase().trim(); })
     .filter(Boolean);
+
   const MAX_CLOUD_BYTES = 2 * 1024 * 1024 * 1024;
+  const SESSION_KEY = "rk_cloud_rest_session_v1";
   const STARS_KEY = "rk_stars_v2";
   const AVATAR_KEY = "rk_user_avatar_v1";
+
   let userAvatarCache = {};
   try { userAvatarCache = JSON.parse(localStorage.getItem(AVATAR_KEY) || "{}"); } catch (e) {}
 
   let ready = false;
-  let auth = null;
-  let db = null;
+  let session = null;
   let currentUser = null;
   let listeners = [];
-  let sdkPromise = null;
-
-  function loadScript(src) {
-    return new Promise(function (resolve, reject) {
-      const el = document.createElement("script");
-      el.src = src;
-      el.async = true;
-      el.onload = function () { resolve(true); };
-      el.onerror = function () { reject(new Error("SDK load failed")); };
-      document.head.appendChild(el);
-    });
-  }
-
-  function ensureSdk() {
-    if (ready) return Promise.resolve(true);
-    if (typeof firebase !== "undefined") return Promise.resolve(init());
-    if (navigator.onLine === false) return Promise.resolve(false);
-    if (sdkPromise) return sdkPromise;
-    const base = "https://www.gstatic.com/firebasejs/10.12.2/";
-    sdkPromise = loadScript(base + "firebase-app-compat.js")
-      .then(function () { return Promise.all([loadScript(base + "firebase-auth-compat.js"), loadScript(base + "firebase-firestore-compat.js")]); })
-      .then(function () { return init(); })
-      .catch(function () { sdkPromise = null; return false; });
-    return sdkPromise;
-  }
+  let googleSdkPromise = null;
 
   function isAdminEmail(email) {
     return Boolean(email && ADMIN_EMAILS.indexOf(String(email).toLowerCase().trim()) !== -1);
   }
 
-  function mapUser(fbUser) {
-    if (!fbUser) return null;
-    const providers = (fbUser.providerData || []).map(function (p) { return p.providerId; });
+  function mapSessionUser(s) {
+    if (!s || !s.uid) return null;
     return {
-      uid: fbUser.uid,
-      email: fbUser.email || "",
-      name: fbUser.displayName || (fbUser.email ? fbUser.email.split("@")[0] : "Developer"),
-      emailVerified: Boolean(fbUser.emailVerified),
-      avatarUrl: String(userAvatarCache[fbUser.uid] || fbUser.photoURL || ""),
-      isGoogleOnly: providers.indexOf("google.com") !== -1 && providers.indexOf("password") === -1,
-      isAdmin: isAdminEmail(fbUser.email)
+      uid: String(s.uid),
+      email: String(s.email || ""),
+      name: String(s.name || (s.email ? s.email.split("@")[0] : "Developer")),
+      emailVerified: Boolean(s.emailVerified),
+      avatarUrl: String(userAvatarCache[s.uid] || s.photoUrl || ""),
+      isGoogleOnly: Boolean(s.isGoogleOnly),
+      isAdmin: isAdminEmail(s.email)
     };
   }
 
-  async function hydrateUserProfile(fbUser) {
-    if (!fbUser || !db) return;
+  function saveSession(s) {
+    session = s;
+    currentUser = mapSessionUser(s);
     try {
-      const snap = await db.collection("users").doc(fbUser.uid).get();
-      if (snap.exists) {
-        const d = snap.data() || {};
-        if (typeof d.avatarUrl === "string") {
-          userAvatarCache[fbUser.uid] = d.avatarUrl;
-          try { localStorage.setItem(AVATAR_KEY, JSON.stringify(userAvatarCache)); } catch (e) {}
-          if (currentUser && currentUser.uid === fbUser.uid) {
-            currentUser.avatarUrl = d.avatarUrl || fbUser.photoURL || "";
-            notify();
-          }
-        }
-      }
+      if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s));
+      else localStorage.removeItem(SESSION_KEY);
     } catch (e) {}
+    notify();
   }
 
-  async function saveUserAvatar(avatarDataUrl) {
-    if (!isReady() || !auth.currentUser) throw new Error("Sign in first.");
-    const uid = auth.currentUser.uid;
-    const clean = String(avatarDataUrl || "").trim();
-    userAvatarCache[uid] = clean;
-    try { localStorage.setItem(AVATAR_KEY, JSON.stringify(userAvatarCache)); } catch (e) {}
-    if (currentUser && currentUser.uid === uid) {
-      currentUser.avatarUrl = clean || auth.currentUser.photoURL || "";
-      notify();
+  function loadSavedSession() {
+    try {
+      const raw = localStorage.getItem(SESSION_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return (parsed && parsed.uid && parsed.refreshToken) ? parsed : null;
+    } catch (e) {
+      return null;
     }
-    try {
-      await db.collection("users").doc(uid).set({
-        avatarUrl: clean,
-        name: currentUser ? currentUser.name : "",
-        updatedAt: Date.now()
-      }, { merge: true });
-    } catch (e) {}
-    return clean;
-  }
-
-  async function fetchAppReviews(cloudId) {
-    if (!isReady() || !cloudId) return [];
-    try {
-      const snap = await db.collection("apps").doc(cloudId).collection("reviews").orderBy("createdAt", "desc").limit(20).get();
-      const out = [];
-      snap.forEach(function (doc) { out.push(Object.assign({ id: doc.id }, doc.data())); });
-      return out;
-    } catch (e) { return []; }
-  }
-
-  async function postAppReview(cloudId, rating, text) {
-    if (!isReady() || !currentUser) throw new Error("Sign in to post a review.");
-    const clean = String(text || "").trim().slice(0, 400);
-    if (!clean) throw new Error("Write a short review first.");
-    const entry = {
-      uid: currentUser.uid,
-      authorName: currentUser.name,
-      avatarUrl: currentUser.avatarUrl || "",
-      rating: Math.max(1, Math.min(5, Number(rating || 5))),
-      text: clean,
-      createdAt: Date.now()
-    };
-    await db.collection("apps").doc(cloudId).collection("reviews").add(entry);
-    return entry;
   }
 
   function notify() {
@@ -133,113 +71,447 @@ window.RKCloud = (function () {
     });
   }
 
-  function init() {
-    if (ready) return true;
-    const fbCfg = CFG.firebase;
-    if (!fbCfg || !fbCfg.apiKey || typeof firebase === "undefined") return false;
+  function friendlyError(code, fallback) {
+    const c = String(code || "").toUpperCase();
+    if (c.indexOf("INVALID_LOGIN_CREDENTIALS") !== -1 || c.indexOf("INVALID_PASSWORD") !== -1 || c.indexOf("EMAIL_NOT_FOUND") !== -1) {
+      return "Email ya password galat hai (nayi ID ke liye Create Account tab chuno).";
+    }
+    if (c.indexOf("EMAIL_EXISTS") !== -1) return "Yeh email pehle se registered hai — Sign In karo.";
+    if (c.indexOf("WEAK_PASSWORD") !== -1) return "Password kam se kam 6 characters ka rakho.";
+    if (c.indexOf("INVALID_EMAIL") !== -1) return "Sahi email address daalo.";
+    if (c.indexOf("TOO_MANY_ATTEMPTS") !== -1) return "Bahut zyada tries ho gaye — 2 minute baad try karo.";
+    if (c.indexOf("OPERATION_NOT_ALLOWED") !== -1) return "Firebase Console mein Email/Password Sign-in enable nahi hai.";
+    if (c.indexOf("USER_DISABLED") !== -1) return "Yeh account disabled hai.";
+    if (c.indexOf("PERMISSION_DENIED") !== -1) return "Permission denied — dubara Sign In karke try karo.";
+    return fallback || code || "Request failed";
+  }
+
+  async function fetchJson(url, opts, timeoutMs) {
+    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const ms = timeoutMs || 30000;
+    const timer = ctrl ? setTimeout(function () { ctrl.abort(); }, ms) : null;
     try {
-      if (!firebase.apps.length) firebase.initializeApp(fbCfg);
-      auth = firebase.auth();
-      db = firebase.firestore();
-      ready = true;
-      auth.onAuthStateChanged(function (fbUser) {
-        currentUser = mapUser(fbUser);
-        notify();
-        if (fbUser) hydrateUserProfile(fbUser);
-      });
-      return true;
-    } catch (e) {
-      return false;
+      const initObj = Object.assign({ cache: "no-store" }, opts || {});
+      if (ctrl) initObj.signal = ctrl.signal;
+      const res = await fetch(url, initObj);
+      const text = await res.text();
+      let data = {};
+      try { data = text ? JSON.parse(text) : {}; } catch (e) { data = { raw: text }; }
+      if (!res.ok) {
+        const errObj = data && data.error;
+        const msg = typeof errObj === "string"
+          ? errObj
+          : ((errObj && errObj.message) || ("HTTP " + res.status));
+        throw new Error(friendlyError(msg, msg));
+      }
+      return data;
+    } catch (err) {
+      if (err && err.name === "AbortError") {
+        throw new Error("Network slow ya timeout ho gaya — dubara try karo.");
+      }
+      throw err;
+    } finally {
+      if (timer) clearTimeout(timer);
     }
   }
 
-  function onAuthChange(fn) {
-    if (typeof fn === "function") listeners.push(fn);
+  async function authPost(endpoint, payload) {
+    if (!API_KEY) throw new Error("Firebase API key missing in firebase-config.js");
+    return fetchJson(
+      "https://identitytoolkit.googleapis.com/v1/" + endpoint + "?key=" + encodeURIComponent(API_KEY),
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload || {})
+      },
+      25000
+    );
+  }
+
+  async function getIdToken(forceRefresh) {
+    if (!session || !session.refreshToken) return "";
+    if (!forceRefresh && session.idToken && Date.now() < (session.expiresAt || 0) - 60000) {
+      return session.idToken;
+    }
+    try {
+      const body = "grant_type=refresh_token&refresh_token=" + encodeURIComponent(session.refreshToken);
+      const j = await fetchJson(
+        "https://securetoken.googleapis.com/v1/token?key=" + encodeURIComponent(API_KEY),
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: body
+        },
+        25000
+      );
+      session.idToken = j.id_token || session.idToken;
+      session.refreshToken = j.refresh_token || session.refreshToken;
+      session.expiresAt = Date.now() + Number(j.expires_in || 3600) * 1000;
+      saveSession(session);
+      return session.idToken;
+    } catch (e) {
+      return session.idToken || "";
+    }
+  }
+
+  async function lookupProfile(idToken) {
+    try {
+      const j = await authPost("accounts:lookup", { idToken: idToken });
+      const u = j && Array.isArray(j.users) ? j.users[0] : null;
+      if (u && session && session.uid === u.localId) {
+        session.emailVerified = Boolean(u.emailVerified);
+        if (u.displayName) session.name = u.displayName;
+        if (u.photoUrl) session.photoUrl = u.photoUrl;
+        const pIds = (u.providerUserInfo || []).map(function (p) { return p.providerId; });
+        session.isGoogleOnly = pIds.indexOf("google.com") !== -1 && pIds.indexOf("password") === -1;
+        saveSession(session);
+      }
+    } catch (e) {}
+  }
+
+  function toFsVal(v) {
+    if (v === null || v === undefined) return { nullValue: null };
+    if (typeof v === "boolean") return { booleanValue: v };
+    if (typeof v === "number") {
+      if (!isFinite(v)) return { integerValue: "0" };
+      return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+    }
+    if (typeof v === "string") return { stringValue: v };
+    if (Array.isArray(v)) return { arrayValue: { values: v.map(toFsVal) } };
+    if (typeof v === "object") return { mapValue: { fields: toFsFields(v) } };
+    return { stringValue: String(v) };
+  }
+
+  function toFsFields(obj) {
+    const out = {};
+    Object.keys(obj || {}).forEach(function (k) {
+      if (obj[k] !== undefined) out[k] = toFsVal(obj[k]);
+    });
+    return out;
+  }
+
+  function fromFsVal(v) {
+    if (!v || typeof v !== "object") return null;
+    if ("stringValue" in v) return String(v.stringValue);
+    if ("booleanValue" in v) return Boolean(v.booleanValue);
+    if ("integerValue" in v) return Number(v.integerValue);
+    if ("doubleValue" in v) return Number(v.doubleValue);
+    if ("timestampValue" in v) return v.timestampValue;
+    if ("nullValue" in v) return null;
+    if ("arrayValue" in v) {
+      return Array.isArray(v.arrayValue && v.arrayValue.values)
+        ? v.arrayValue.values.map(fromFsVal)
+        : [];
+    }
+    if ("mapValue" in v) return fromFsFields(v.mapValue && v.mapValue.fields);
+    return null;
+  }
+
+  function fromFsFields(fields) {
+    const out = {};
+    Object.keys(fields || {}).forEach(function (k) {
+      out[k] = fromFsVal(fields[k]);
+    });
+    return out;
+  }
+
+  function docIdFromName(name) {
+    return String(name || "").split("/").pop() || "";
+  }
+
+  async function fsReq(path, method, body, needAuth) {
+    const hdrs = {};
+    if (body !== undefined && body !== null) hdrs["Content-Type"] = "application/json";
+    if (needAuth || session) {
+      const tok = await getIdToken();
+      if (tok) hdrs.Authorization = "Bearer " + tok;
+      else if (needAuth) throw new Error("Sign in first.");
+    }
+    return fetchJson(FS_DOCS + path, {
+      method: method || "GET",
+      headers: hdrs,
+      body: (body !== undefined && body !== null) ? JSON.stringify(body) : undefined
+    }, 25000);
+  }
+
+  async function fsGetDoc(col, id) {
+    try {
+      const d = await fsReq("/" + col + "/" + encodeURIComponent(id), "GET", null, false);
+      return d && d.fields ? Object.assign({ id: docIdFromName(d.name) }, fromFsFields(d.fields)) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function fsSetDoc(col, id, data, merge) {
+    let path = "/" + col + "/" + encodeURIComponent(id);
+    if (merge) {
+      const mask = Object.keys(data || {}).map(function (k) {
+        return "updateMask.fieldPaths=" + encodeURIComponent(k);
+      }).join("&");
+      if (mask) path += "?" + mask;
+    }
+    return fsReq(path, "PATCH", { fields: toFsFields(data) }, true);
+  }
+
+  async function fsAddDoc(col, data) {
+    const d = await fsReq("/" + col, "POST", { fields: toFsFields(data) }, true);
+    return docIdFromName(d && d.name);
+  }
+
+  async function fsDeleteDoc(col, id) {
+    return fsReq("/" + col + "/" + encodeURIComponent(id), "DELETE", null, true);
+  }
+
+  async function fsQuery(structuredQuery, needAuth) {
+    const rows = await fsReq(":runQuery", "POST", { structuredQuery: structuredQuery }, Boolean(needAuth));
+    const out = [];
+    (Array.isArray(rows) ? rows : []).forEach(function (r) {
+      if (r && r.document) {
+        out.push({ id: docIdFromName(r.document.name), data: fromFsFields(r.document.fields) });
+      }
+    });
+    return out;
+  }
+
+  async function fsIncrement(col, id, field, delta) {
+    const docPath = "projects/" + PROJECT_ID + "/databases/(default)/documents/" + col + "/" + encodeURIComponent(id);
+    await fsReq(":commit", "POST", {
+      writes: [{
+        transform: {
+          document: docPath,
+          fieldTransforms: [{ fieldPath: field, increment: { integerValue: String(delta) } }]
+        }
+      }]
+    }, false);
+  }
+
+  async function hydrateUserProfile(uid) {
+    if (!uid) return;
+    const d = await fsGetDoc("users", uid);
+    if (d && typeof d.avatarUrl === "string") {
+      userAvatarCache[uid] = d.avatarUrl;
+      try { localStorage.setItem(AVATAR_KEY, JSON.stringify(userAvatarCache)); } catch (e) {}
+      if (currentUser && currentUser.uid === uid) {
+        currentUser.avatarUrl = d.avatarUrl || (session && session.photoUrl) || "";
+        notify();
+      }
+    }
+  }
+
+  function init() {
+    if (!API_KEY || !PROJECT_ID) return false;
+    if (!ready) {
+      ready = true;
+      const saved = loadSavedSession();
+      if (saved) {
+        session = saved;
+        currentUser = mapSessionUser(saved);
+        notify();
+        getIdToken().then(function (tok) {
+          if (tok) {
+            lookupProfile(tok);
+            hydrateUserProfile(saved.uid);
+          }
+        }).catch(function () {});
+      }
+    }
+    return true;
+  }
+
+  function ensureSdk() {
+    return Promise.resolve(init());
   }
 
   function isReady() {
     return ready || init();
   }
 
+  function onAuthChange(fn) {
+    if (typeof fn === "function") {
+      listeners.push(fn);
+      if (currentUser) setTimeout(function () { try { fn(currentUser); } catch (e) {} }, 0);
+    }
+  }
+
   function getUser() {
     return currentUser;
   }
 
-  async function getIdToken() {
-    if (!isReady() || !auth || !auth.currentUser) return "";
-    return await auth.currentUser.getIdToken();
-  }
-
   async function signIn(email, password) {
-    if (!isReady()) await ensureSdk();
-    if (!isReady()) throw new Error("Cloud auth is still loading. Check internet and retry.");
-    const cred = await auth.signInWithEmailAndPassword(String(email || "").trim(), String(password || ""));
-    currentUser = mapUser(cred.user);
-    notify();
+    init();
+    const em = String(email || "").trim();
+    const pw = String(password || "");
+    if (!em || pw.length < 6) throw new Error("Sahi email aur kam se kam 6 character ka password daalo.");
+    const j = await authPost("accounts:signInWithPassword", {
+      email: em,
+      password: pw,
+      returnSecureToken: true
+    });
+    const s = {
+      uid: j.localId,
+      email: j.email || em,
+      name: j.displayName || em.split("@")[0],
+      emailVerified: false,
+      photoUrl: j.profilePicture || "",
+      isGoogleOnly: false,
+      idToken: j.idToken,
+      refreshToken: j.refreshToken,
+      expiresAt: Date.now() + Number(j.expiresIn || 3600) * 1000
+    };
+    saveSession(s);
+    lookupProfile(s.idToken);
+    hydrateUserProfile(s.uid);
     return currentUser;
   }
 
   async function signUp(name, email, password) {
-    if (!isReady()) await ensureSdk();
-    if (!isReady()) throw new Error("Cloud auth is still loading. Check internet and retry.");
-    const cred = await auth.createUserWithEmailAndPassword(String(email || "").trim(), String(password || ""));
-    if (name && cred.user && cred.user.updateProfile) {
-      await cred.user.updateProfile({ displayName: String(name).trim() });
+    init();
+    const em = String(email || "").trim();
+    const pw = String(password || "");
+    const nm = String(name || "").trim();
+    if (!em || pw.length < 6) throw new Error("Sahi email aur kam se kam 6 character ka password daalo.");
+    const j = await authPost("accounts:signUp", {
+      email: em,
+      password: pw,
+      returnSecureToken: true
+    });
+    if (nm) {
+      authPost("accounts:update", {
+        idToken: j.idToken,
+        displayName: nm,
+        returnSecureToken: false
+      }).catch(function () {});
     }
-    if (cred.user && cred.user.sendEmailVerification) {
-      cred.user.sendEmailVerification().catch(function () {});
-    }
-    currentUser = mapUser(auth.currentUser || cred.user);
-    notify();
+    authPost("accounts:sendOobCode", {
+      requestType: "VERIFY_EMAIL",
+      idToken: j.idToken
+    }).catch(function () {});
+    const s = {
+      uid: j.localId,
+      email: j.email || em,
+      name: nm || em.split("@")[0],
+      emailVerified: false,
+      photoUrl: "",
+      isGoogleOnly: false,
+      idToken: j.idToken,
+      refreshToken: j.refreshToken,
+      expiresAt: Date.now() + Number(j.expiresIn || 3600) * 1000
+    };
+    saveSession(s);
     return currentUser;
   }
 
+  function loadScript(src) {
+    return new Promise(function (resolve, reject) {
+      const el = document.createElement("script");
+      el.src = src;
+      el.async = true;
+      el.onload = function () { resolve(true); };
+      el.onerror = function () { reject(new Error("Google SDK load nahi ho paya — Email/Password use karo.")); };
+      document.head.appendChild(el);
+    });
+  }
+
+  function ensureGoogleSdk() {
+    if (typeof firebase !== "undefined" && firebase.auth) return Promise.resolve(true);
+    if (googleSdkPromise) return googleSdkPromise;
+    const base = "https://www.gstatic.com/firebasejs/10.12.2/";
+    googleSdkPromise = loadScript(base + "firebase-app-compat.js")
+      .then(function () { return loadScript(base + "firebase-auth-compat.js"); })
+      .then(function () {
+        if (!firebase.apps.length) firebase.initializeApp(FB);
+        return true;
+      })
+      .catch(function (err) {
+        googleSdkPromise = null;
+        throw err;
+      });
+    return googleSdkPromise;
+  }
+
   async function signInWithGoogle() {
-    if (!isReady()) await ensureSdk();
-    if (!isReady()) throw new Error("Cloud auth is still loading.");
+    await ensureGoogleSdk();
+    const fbAuth = firebase.auth();
     const provider = new firebase.auth.GoogleAuthProvider();
-    try {
-      const res = await auth.signInWithPopup(provider);
-      currentUser = mapUser(res.user);
-      notify();
-      return currentUser;
-    } catch (err) {
-      const code = err && err.code ? String(err.code) : "";
-      if (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-this-environment") {
-        await auth.signInWithRedirect(provider);
-        return null;
-      }
-      throw err;
-    }
+    const res = await fbAuth.signInWithPopup(provider);
+    const u = res && res.user;
+    if (!u) throw new Error("Google sign-in incomplete.");
+    const tok = await u.getIdToken();
+    const s = {
+      uid: u.uid,
+      email: u.email || "",
+      name: u.displayName || (u.email ? u.email.split("@")[0] : "Developer"),
+      emailVerified: Boolean(u.emailVerified),
+      photoUrl: u.photoURL || "",
+      isGoogleOnly: true,
+      idToken: tok,
+      refreshToken: u.refreshToken || "",
+      expiresAt: Date.now() + 3500 * 1000
+    };
+    saveSession(s);
+    hydrateUserProfile(s.uid);
+    return currentUser;
   }
 
   async function sendPasswordReset(email) {
-    if (!isReady()) await ensureSdk();
-    if (!isReady()) throw new Error("Cloud auth is unavailable.");
     const clean = String(email || "").trim();
     if (!clean) throw new Error("Enter your email address.");
-    await auth.sendPasswordResetEmail(clean);
+    await authPost("accounts:sendOobCode", {
+      requestType: "PASSWORD_RESET",
+      email: clean
+    });
   }
 
   async function updateDisplayName(newName) {
-    if (!isReady() || !auth.currentUser) throw new Error("Sign in first.");
+    if (!session) throw new Error("Sign in first.");
     const clean = String(newName || "").trim();
     if (!clean) throw new Error("Enter a valid name.");
-    await auth.currentUser.updateProfile({ displayName: clean });
-    currentUser = mapUser(auth.currentUser);
-    notify();
+    const tok = await getIdToken();
+    await authPost("accounts:update", {
+      idToken: tok,
+      displayName: clean,
+      returnSecureToken: false
+    });
+    session.name = clean;
+    saveSession(session);
     return currentUser;
   }
 
   async function sendVerificationEmail() {
-    if (!isReady() || !auth.currentUser) throw new Error("Sign in first.");
-    await auth.currentUser.sendEmailVerification();
+    if (!session) throw new Error("Sign in first.");
+    const tok = await getIdToken();
+    await authPost("accounts:sendOobCode", {
+      requestType: "VERIFY_EMAIL",
+      idToken: tok
+    });
   }
 
   async function signOut() {
-    if (isReady() && auth) await auth.signOut();
-    currentUser = null;
+    saveSession(null);
+    try {
+      if (typeof firebase !== "undefined" && firebase.auth && firebase.apps && firebase.apps.length) {
+        firebase.auth().signOut().catch(function () {});
+      }
+    } catch (e) {}
+  }
+
+  async function saveUserAvatar(avatarDataUrl) {
+    if (!session || !currentUser) throw new Error("Sign in first.");
+    const uid = currentUser.uid;
+    const clean = String(avatarDataUrl || "").trim();
+    userAvatarCache[uid] = clean;
+    try { localStorage.setItem(AVATAR_KEY, JSON.stringify(userAvatarCache)); } catch (e) {}
+    currentUser.avatarUrl = clean || session.photoUrl || "";
     notify();
+    try {
+      await fsSetDoc("users", uid, {
+        avatarUrl: clean,
+        name: currentUser.name,
+        updatedAt: Date.now()
+      }, true);
+    } catch (e) {}
+    return clean;
   }
 
   function normalizeCloudApp(docId, data) {
@@ -277,41 +549,49 @@ window.RKCloud = (function () {
   }
 
   async function fetchCloudApps(includeAllForAdmin) {
-    if (!isReady() && !(await ensureSdk())) return [];
+    if (!isReady()) return [];
     const list = [];
     const seen = new Set();
 
-    function collect(snap) {
-      snap.forEach(function (doc) {
-        if (seen.has(doc.id)) return;
-        seen.add(doc.id);
-        list.push(normalizeCloudApp(doc.id, doc.data()));
+    function addRows(rows) {
+      (rows || []).forEach(function (r) {
+        if (!r || !r.id || seen.has(r.id)) return;
+        seen.add(r.id);
+        list.push(normalizeCloudApp(r.id, r.data));
       });
     }
 
     try {
       if (includeAllForAdmin && currentUser && currentUser.isAdmin) {
-        collect(await db.collection("apps").get());
+        const res = await fsReq("/apps?pageSize=100", "GET", null, true);
+        addRows((res.documents || []).map(function (d) {
+          return { id: docIdFromName(d.name), data: fromFsFields(d.fields) };
+        }));
       } else {
-        collect(await db.collection("apps").where("status", "==", "approved").get());
+        const approved = await fsQuery({
+          from: [{ collectionId: "apps" }],
+          where: { fieldFilter: { field: { fieldPath: "status" }, op: "EQUAL", value: { stringValue: "approved" } } }
+        }, false);
+        addRows(approved);
         if (currentUser) {
           try {
-            collect(await db.collection("apps").where("authorUid", "==", currentUser.uid).get());
+            const mine = await fsQuery({
+              from: [{ collectionId: "apps" }],
+              where: { fieldFilter: { field: { fieldPath: "authorUid" }, op: "EQUAL", value: { stringValue: currentUser.uid } } }
+            }, true);
+            addRows(mine);
           } catch (e) {}
         }
       }
     } catch (e) {
       try {
-        const res = await fetch(MASTER_API + "/api/v1/apps");
-        if (res.ok) {
-          const json = await res.json();
-          (Array.isArray(json.apps) ? json.apps : []).forEach(function (a) {
-            if (a && a.id && !seen.has(a.id)) {
-              seen.add(a.id);
-              list.push(normalizeCloudApp(a.id, a));
-            }
-          });
-        }
+        const json = await fetchJson(MASTER_API + "/api/v1/apps", { method: "GET" }, 20000);
+        (Array.isArray(json.apps) ? json.apps : []).forEach(function (a) {
+          if (a && a.id && !seen.has(a.id)) {
+            seen.add(a.id);
+            list.push(normalizeCloudApp(a.id, a));
+          }
+        });
       } catch (e2) {}
     }
 
@@ -320,7 +600,7 @@ window.RKCloud = (function () {
   }
 
   async function saveCloudApp(item, existingCloudId) {
-    if (!isReady() || !currentUser) throw new Error("Sign in to publish.");
+    if (!currentUser) throw new Error("Sign in to publish.");
     const now = Date.now();
     const record = {
       name: String(item.name || "").trim(),
@@ -350,7 +630,7 @@ window.RKCloud = (function () {
         record.status = "pending";
         record.rejectReason = "";
       }
-      await db.collection("apps").doc(existingCloudId).update(record);
+      await fsSetDoc("apps", existingCloudId, record, true);
       return existingCloudId;
     }
 
@@ -363,25 +643,22 @@ window.RKCloud = (function () {
     record.downloads = 0;
     record.stars = 0;
     record.createdAt = now;
-    const ref = await db.collection("apps").add(record);
-    return ref.id;
+    return await fsAddDoc("apps", record);
   }
 
   async function moderateCloudApp(cloudId, patch) {
-    if (!isReady() || !currentUser || !currentUser.isAdmin) throw new Error("Sign in with admin account to moderate.");
-    await db.collection("apps").doc(cloudId).update(patch);
+    if (!currentUser || !currentUser.isAdmin) throw new Error("Sign in with admin account to moderate.");
+    await fsSetDoc("apps", cloudId, patch, true);
   }
 
   async function deleteCloudApp(cloudId) {
-    if (!isReady() || !currentUser) throw new Error("Sign in required.");
-    await db.collection("apps").doc(cloudId).delete();
+    if (!currentUser) throw new Error("Sign in required.");
+    await fsDeleteDoc("apps", cloudId);
   }
 
   function incrementDownload(cloudId) {
     if (!isReady() || !cloudId) return;
-    db.collection("apps").doc(cloudId).update({
-      downloads: firebase.firestore.FieldValue.increment(1)
-    }).catch(function () {});
+    fsIncrement("apps", cloudId, "downloads", 1).catch(function () {});
   }
 
   function hasStarred(appId) {
@@ -395,13 +672,38 @@ window.RKCloud = (function () {
     const was = Boolean(map[app.id]);
     if (was) delete map[app.id]; else map[app.id] = true;
     try { localStorage.setItem(STARS_KEY, JSON.stringify(map)); } catch (e) {}
-
     if (app.cloudId && isReady()) {
-      await db.collection("apps").doc(app.cloudId).update({
-        stars: firebase.firestore.FieldValue.increment(was ? -1 : 1)
-      }).catch(function () {});
+      fsIncrement("apps", app.cloudId, "stars", was ? -1 : 1).catch(function () {});
     }
     return !was;
+  }
+
+  async function fetchAppReviews(cloudId) {
+    if (!isReady() || !cloudId) return [];
+    try {
+      const res = await fsReq("/apps/" + encodeURIComponent(cloudId) + "/reviews?pageSize=20", "GET", null, false);
+      const out = (res.documents || []).map(function (d) {
+        return Object.assign({ id: docIdFromName(d.name) }, fromFsFields(d.fields));
+      });
+      out.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+      return out;
+    } catch (e) { return []; }
+  }
+
+  async function postAppReview(cloudId, rating, text) {
+    if (!currentUser) throw new Error("Sign in to post a review.");
+    const clean = String(text || "").trim().slice(0, 400);
+    if (!clean) throw new Error("Write a short review first.");
+    const entry = {
+      uid: currentUser.uid,
+      authorName: currentUser.name,
+      avatarUrl: currentUser.avatarUrl || "",
+      rating: Math.max(1, Math.min(5, Number(rating || 5))),
+      text: clean,
+      createdAt: Date.now()
+    };
+    await fsAddDoc("apps/" + encodeURIComponent(cloudId) + "/reviews", entry);
+    return entry;
   }
 
   async function uploadViaMasterApi(file, onProgress, abortCtrl) {
@@ -454,7 +756,7 @@ window.RKCloud = (function () {
         reject(ab);
       };
       xhr.onerror = function () {
-        reject(new Error("Render server is waking up or unreachable. Retry in 15s."));
+        reject(new Error("Render server is waking up or unreachable. Retry in 20s."));
       };
       xhr.send(file);
     });
@@ -471,15 +773,13 @@ window.RKCloud = (function () {
 
   async function checkMasterHealth() {
     const t0 = Date.now();
-    const res = await fetch(MASTER_API + "/api/v1/health");
-    const ms = Date.now() - t0;
-    const data = await res.json().catch(function () { return {}; });
-    if (!res.ok || !data.ok) throw new Error("API status " + res.status);
-    return Object.assign({ latencyMs: ms }, data);
+    const data = await fetchJson(MASTER_API + "/api/v1/health", { method: "GET" }, 60000);
+    if (!data.ok) throw new Error("API unhealthy");
+    return Object.assign({ latencyMs: Date.now() - t0 }, data);
   }
 
   async function submitAppReport(app, reason, details) {
-    if (!isReady() || !currentUser) throw new Error("Sign in to report an issue.");
+    if (!currentUser) throw new Error("Sign in to report an issue.");
     const entry = {
       appId: String(app.id || ""),
       cloudId: String(app.cloudId || ""),
@@ -490,23 +790,25 @@ window.RKCloud = (function () {
       reporterName: currentUser.name,
       createdAt: Date.now()
     };
-    await db.collection("reports").add(entry);
+    await fsAddDoc("reports", entry);
     return entry;
   }
 
   async function fetchAppReports() {
-    if (!isReady() || !currentUser || !currentUser.isAdmin) return [];
+    if (!currentUser || !currentUser.isAdmin) return [];
     try {
-      const snap = await db.collection("reports").orderBy("createdAt", "desc").limit(30).get();
-      const out = [];
-      snap.forEach(function (doc) { out.push(Object.assign({ id: doc.id }, doc.data())); });
+      const res = await fsReq("/reports?pageSize=30", "GET", null, true);
+      const out = (res.documents || []).map(function (d) {
+        return Object.assign({ id: docIdFromName(d.name) }, fromFsFields(d.fields));
+      });
+      out.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
       return out;
     } catch (e) { return []; }
   }
 
   async function resolveAppReport(reportId) {
-    if (!isReady() || !currentUser || !currentUser.isAdmin) throw new Error("Admin required.");
-    await db.collection("reports").doc(reportId).delete();
+    if (!currentUser || !currentUser.isAdmin) throw new Error("Admin required.");
+    await fsDeleteDoc("reports", reportId);
   }
 
   function randomHex(len) {
@@ -515,52 +817,98 @@ window.RKCloud = (function () {
     return Array.from(arr).map(function (b) { return b.toString(16).padStart(2, "0"); }).join("");
   }
 
+  function sha256JsFallback(ascii) {
+    function rr(v, a) { return (v >>> a) | (v << (32 - a)); }
+    const m = Math.pow(2, 32);
+    let res = "", w = [], hash = [], k = [], pc = 0, comp = {};
+    for (let c = 2; pc < 64; c++) {
+      if (!comp[c]) {
+        for (let i = 0; i < 313; i += c) comp[i] = c;
+        hash[pc] = (Math.pow(c, 0.5) * m) | 0;
+        k[pc++] = (Math.pow(c, 1 / 3) * m) | 0;
+      }
+    }
+    const bytes = new TextEncoder().encode(ascii);
+    let s = "";
+    for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+    s += "\x80";
+    while (s.length % 64 - 56) s += "\x00";
+    const words = [];
+    for (let i = 0; i < s.length; i++) words[i >> 2] |= s.charCodeAt(i) << ((3 - i) % 4) * 8;
+    const bitLen = bytes.length * 8;
+    words.push((bitLen / m) | 0, bitLen | 0);
+    for (let j = 0; j < words.length;) {
+      const ww = words.slice(j, j += 16), oh = hash.slice(0);
+      for (let i = 0; i < 64; i++) {
+        const w15 = ww[i - 15], w2 = ww[i - 2];
+        const a = hash[0], e = hash[4];
+        const t1 = hash[7] + (rr(e, 6) ^ rr(e, 11) ^ rr(e, 25)) + ((e & hash[5]) ^ ((~e) & hash[6])) + k[i] +
+          (ww[i] = i < 16 ? ww[i] : (ww[i - 16] + (rr(w15, 7) ^ rr(w15, 18) ^ (w15 >>> 3)) + ww[i - 7] + (rr(w2, 17) ^ rr(w2, 19) ^ (w2 >>> 10))) | 0);
+        const t2 = (rr(a, 2) ^ rr(a, 13) ^ rr(a, 22)) + ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+        hash = [(t1 + t2) | 0].concat(hash);
+        hash[4] = (hash[4] + t1) | 0;
+        hash.length = 8;
+      }
+      for (let i = 0; i < 8; i++) hash[i] = (hash[i] + oh[i]) | 0;
+    }
+    for (let i = 0; i < 8; i++) {
+      for (let j = 3; j >= 0; j--) {
+        const b = (hash[i] >> (j * 8)) & 255;
+        res += (b < 16 ? "0" : "") + b.toString(16);
+      }
+    }
+    return res;
+  }
+
   async function sha256Hex(str) {
-    const buf = new TextEncoder().encode(String(str));
-    const hash = await crypto.subtle.digest("SHA-256", buf);
-    return Array.from(new Uint8Array(hash)).map(function (b) { return b.toString(16).padStart(2, "0"); }).join("");
+    const clean = String(str);
+    if (window.crypto && crypto.subtle) {
+      const buf = new TextEncoder().encode(clean);
+      const hash = await crypto.subtle.digest("SHA-256", buf);
+      return Array.from(new Uint8Array(hash)).map(function (b) { return b.toString(16).padStart(2, "0"); }).join("");
+    }
+    return sha256JsFallback(clean);
   }
 
   async function listCloudTokens() {
-    if (!isReady() || !currentUser) return [];
-    const snap = await db.collection("tokens").where("ownerUid", "==", currentUser.uid).get();
-    const list = [];
-    snap.forEach(function (doc) {
-      list.push(Object.assign({ id: doc.id }, doc.data()));
-    });
+    if (!currentUser) return [];
+    const rows = await fsQuery({
+      from: [{ collectionId: "tokens" }],
+      where: { fieldFilter: { field: { fieldPath: "ownerUid" }, op: "EQUAL", value: { stringValue: currentUser.uid } } }
+    }, true);
+    const list = rows.map(function (r) { return Object.assign({ id: r.id }, r.data); });
     list.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
     return list;
   }
 
   async function createCloudToken(label, scopes) {
-    if (!isReady() || !currentUser) throw new Error("Sign in first.");
+    if (!currentUser) throw new Error("Sign in first.");
     const raw = "rk_pat_" + randomHex(20);
     const hash = await sha256Hex(raw);
     const entry = {
       ownerUid: currentUser.uid,
       ownerEmail: currentUser.email,
-      label: String(label || "Termux CLI").trim().slice(0, 50),
+      label: String(label || "PrimX CLI").trim().slice(0, 50),
       prefix: raw.slice(0, 14) + "..." + raw.slice(-4),
       scopes: Array.isArray(scopes) && scopes.length ? scopes : ["read:catalog", "publish:releases"],
       revoked: false,
       createdAt: Date.now()
     };
-    await db.collection("tokens").doc(hash).set(entry);
+    await fsSetDoc("tokens", hash, entry, false);
     return { id: hash, secret: raw, entry: entry };
   }
 
   async function revokeCloudToken(hashId) {
-    if (!isReady() || !currentUser) throw new Error("Sign in required.");
-    await db.collection("tokens").doc(hashId).delete();
+    if (!currentUser) throw new Error("Sign in required.");
+    await fsDeleteDoc("tokens", hashId);
   }
 
   async function verifyPatOnServer(secret) {
-    const res = await fetch(MASTER_API + "/api/v1/whoami", {
+    const data = await fetchJson(MASTER_API + "/api/v1/whoami", {
       method: "POST",
       headers: { Authorization: "Bearer " + String(secret || "").trim() }
-    });
-    const data = await res.json().catch(function () { return {}; });
-    if (!res.ok || !data.ok) throw new Error(data.error || ("HTTP " + res.status));
+    }, 65000);
+    if (!data.ok) throw new Error(data.error || "Verify failed");
     return data;
   }
 
@@ -569,26 +917,21 @@ window.RKCloud = (function () {
   }
 
   async function fetchCloudChannels() {
-    if (!isReady() || !db) return [];
+    if (!isReady()) return [];
     try {
-      const snap = await db.collection("channels").limit(40).get();
-      const out = [];
-      snap.forEach(function (doc) {
-        const d = doc.data() || {};
-        if (d.slug) out.push(Object.assign({ id: doc.id }, d));
-      });
+      const res = await fsReq("/channels?pageSize=40", "GET", null, false);
+      const out = (res.documents || []).map(function (d) {
+        return Object.assign({ id: docIdFromName(d.name) }, fromFsFields(d.fields));
+      }).filter(function (c) { return Boolean(c.slug); });
       out.sort(function (a, b) { return (b.updatedAt || 0) - (a.updatedAt || 0); });
       return out;
-    } catch (e) {
-      return [];
-    }
+    } catch (e) { return []; }
   }
 
   async function saveCloudChannel(ch) {
-    if (!isReady() || !db || !currentUser || !ch || !ch.slug) return false;
+    if (!currentUser || !ch || !ch.slug) return false;
     try {
-      const docId = channelDocId(ch.slug);
-      await db.collection("channels").doc(docId).set({
+      await fsSetDoc("channels", channelDocId(ch.slug), {
         slug: String(ch.slug).trim(),
         name: String(ch.name || ch.slug.split("/")[1] || ch.slug).trim(),
         owner: String(ch.owner || ch.slug.split("/")[0] || "").trim(),
@@ -603,21 +946,17 @@ window.RKCloud = (function () {
         addedByUid: currentUser.uid,
         addedByName: currentUser.name,
         updatedAt: Date.now()
-      }, { merge: true });
+      }, true);
       return true;
-    } catch (e) {
-      return false;
-    }
+    } catch (e) { return false; }
   }
 
   async function deleteCloudChannel(slug) {
-    if (!isReady() || !db || !currentUser || !slug) return false;
+    if (!currentUser || !slug) return false;
     try {
-      await db.collection("channels").doc(channelDocId(slug)).delete();
+      await fsDeleteDoc("channels", channelDocId(slug));
       return true;
-    } catch (e) {
-      return false;
-    }
+    } catch (e) { return false; }
   }
 
   return {
