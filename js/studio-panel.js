@@ -224,7 +224,7 @@ window.RKStudioPanel = (function () {
     body.innerHTML =
       '<div class="sub-card">' +
         '<strong>Generate Cloud PAT Token</strong>' +
-        '<p class="card-sub">Use in Termux / CI to upload APKs directly to RKStudio Cloud.</p>' +
+        '<p class="card-sub">Use in Termux / CI to upload APKs directly to RK-Studio Cloud.</p>' +
         '<div class="field"><label>Token Name</label><input type="text" id="patLblIn" placeholder="e.g. Termux Upload" /></div>' +
         '<div class="scope-list">' +
           '<label class="scope-item"><input type="checkbox" value="read:catalog" checked /><span>read:catalog</span></label>' +
