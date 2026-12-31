@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T12:53:17Z",
+  "updatedAt": "2026-12-18T17:06:01Z",
   "packages": [
     {
       "id": "ecj-compiler",
@@ -246,12 +246,12 @@
       "name": "Okio I/O Library",
       "group": "com.squareup.okio",
       "artifact": "okio",
-      "version": "3.19.0",
+      "version": "3.18.2",
       "repo": "central",
       "packaging": "jar",
       "category": "Networking",
       "description": "Fast ByteString and Buffer I/O engine powering OkHttp.",
-      "updatedAt": "2026-12-23T12:53:17Z"
+      "updatedAt": "2026-12-18T11:45:42Z"
     },
     {
       "id": "retrofit2",
