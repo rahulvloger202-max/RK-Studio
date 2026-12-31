@@ -113,7 +113,7 @@
         '<div class="spot-strip">' + spots.map(function (h) {
           return '<article class="spot-card" data-app-det="' + RKUI.escapeHtml(h.id) + '">' +
             '<div class="spot-top"><div class="spot-ico">' + iconHtml(h) + '</div><div style="min-width:0;flex:1;"><div class="spot-title">' + RKUI.escapeHtml(h.name) + '</div><div class="card-sub">' + RKUI.escapeHtml(formatMetaLine([h.category, h.version, h.size])) + '</div></div></div>' +
-            '<div class="spot-desc">' + RKUI.escapeHtml(h.description || "Verified on RKStudio") + '</div>' +
+            '<div class="spot-desc">' + RKUI.escapeHtml(h.description || "Verified on RK-Studio") + '</div>' +
             '<div class="spot-foot"><span class="pill-badge ' + (h.isOfficial ? 'ok' : 'cobalt') + '">' + (h.isOfficial ? "Official" : (h.authorName || "Open Source")) + '</span><button type="button" class="fd-get-btn solid" data-app-dl="' + RKUI.escapeHtml(h.id) + '">' + RKIcons.get("download") + '<span>Install</span></button></div>' +
           '</article>';
         }).join("") + '</div>' +
@@ -225,7 +225,7 @@
       (repoSlug ? '<div class="sub-card"><div class="dl-head"><strong class="mono">' + RKUI.escapeHtml(repoSlug) + '</strong><button type="button" class="btn btn-primary btn-sm" id="detOpenRepo">Releases &amp; README</button></div></div>' : '') +
       (Array.isArray(app.versions) && app.versions.length ? '<div class="det-sec-title">Older Versions</div><div class="ver-list">' + app.versions.slice(0, 6).map(function (v, vi) { return '<div class="ver-row"><div><strong>' + RKUI.escapeHtml(v.version || ('Release #' + (vi + 1))) + '</strong><div class="card-sub">' + RKUI.escapeHtml(formatMetaLine([v.size, RKUI.formatDate(v.updatedAt)])) + '</div></div><button type="button" class="fd-get-btn" data-ver-dl="' + vi + '">' + RKIcons.get('download') + '<span>Get</span></button></div>'; }).join('') + '</div>' : '') +
       (dl ? '<div class="card-actions"><button type="button" class="btn btn-secondary btn-sm" id="detCopyCurl">' + RKIcons.get('terminal') + '<span>Copy Termux cURL</span></button>' + (app.sha256 ? '<button type="button" class="btn btn-secondary btn-sm" id="detCopySha">' + RKIcons.get('copy') + '<span>Copy SHA-256</span></button>' : '') + '</div>' : '') +
-      '<div class="ps-safety"><div class="ps-safe-row">' + RKIcons.get("check") + '<span>' + (app.isOfficial ? "Verified Official RKStudio Release" : "Open-Source / Reviewed Developer Build") + '</span></div><div class="ps-safe-row">' + RKIcons.get("check") + '<span>Direct HTTPS install • Updated ' + RKUI.formatDate(app.updatedAt) + '</span></div></div>';
+      '<div class="ps-safety"><div class="ps-safe-row">' + RKIcons.get("check") + '<span>' + (app.isOfficial ? "Verified Official RK-Studio Release" : "Open-Source / Reviewed Developer Build") + '</span></div><div class="ps-safe-row">' + RKIcons.get("check") + '<span>Direct HTTPS install • Updated ' + RKUI.formatDate(app.updatedAt) + '</span></div></div>';
 
     fp.secondaryBtn.addEventListener("click", function () {
       const link = location.origin + location.pathname + "?app=" + encodeURIComponent(app.id);
