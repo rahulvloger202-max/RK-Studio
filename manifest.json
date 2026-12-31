@@ -1,7 +1,7 @@
 {
-  "name": "RKStudio",
-  "short_name": "RKStudio",
-  "description": "RKStudio \u2014 Android APKs, developer tools, GitHub releases, and Maven packages.",
+  "name": "RK-Studio",
+  "short_name": "RK-Studio",
+  "description": "RK-Studio \u2014 Android APKs, developer tools, GitHub releases, and Maven packages.",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#090d14",
