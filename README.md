@@ -1,6 +1,6 @@
-# RKStudio & PrimX-IDE v6.1
+# RK-Studio & PrimX-IDE v6.1
 
-**RKStudio** ek open, mobile-first developer platform hai jahan se aap verified Android APKs, **PrimX-IDE**, Maven packages, aur open-source GitHub tools seedha apne smartphone par download aur publish kar sakte ho.
+**RK-Studio** ek open, mobile-first developer platform hai jahan se aap verified Android APKs, **PrimX-IDE**, Maven packages, aur open-source GitHub tools seedha apne smartphone par download aur publish kar sakte ho.
 
 ## PrimX-IDE v6.1 — Key Features
 - **Offline Android APK Pipeline:** Phone par hi bina PC ke full APK compile, DEX, zipalign aur sign karo (`ECJ`, `AAPT2`, `D8`, `apksigner`).
@@ -27,7 +27,7 @@ curl -fSL -o "PrimX-IDE-v6.1.apk" "https://github.com/rahulvloger202-max/RK-Stud
 - Faster AI Copilot engine with live status labels and timeout recovery.
 - Crisp 24x24 vector controls, swipeable sheets, and Dark/Light theme support.
 - Offline Java 17 `ecj.jar` build stability improvements.
-- Integrated with **RKStudio Web Hub** & **Maven Catalog**.
+- Integrated with **RK-Studio Web Hub** & **Maven Catalog**.
 
 ---
-Built by **Rahul Kumar (Royan Alk)** • Hosted on [RKStudio](https://rahulvloger202-max.github.io/RK-Studio/)
+Built by **Rahul Kumar (Royan Alk)** • Hosted on [RK-Studio](https://rahulvloger202-max.github.io/RK-Studio/)
