@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-31T05:34:55Z",
+  "updatedAt": "2026-12-31T14:03:49Z",
   "owner": "rahulvloger202-max",
   "repos": [
     {
@@ -66,35 +66,35 @@
         {
           "name": "deb_index_cache.json",
           "tag": "latest-log",
-          "size": 2,
-          "sizeText": "2 B",
+          "size": 235451,
+          "sizeText": "229.9 KB",
           "fileType": "BIN",
           "category": "Tools",
           "downloads": 0,
           "url": "https://github.com/rahulvloger202-max/primx-packages/releases/download/latest-log/deb_index_cache.json",
-          "updatedAt": "2026-12-31T02:20:31Z"
+          "updatedAt": "2026-12-31T06:49:36Z"
         },
         {
           "name": "factory_done.txt",
           "tag": "latest-log",
-          "size": 12611,
+          "size": 12615,
           "sizeText": "12.3 KB",
           "fileType": "BIN",
           "category": "Tools",
           "downloads": 0,
           "url": "https://github.com/rahulvloger202-max/primx-packages/releases/download/latest-log/factory_done.txt",
-          "updatedAt": "2026-12-31T02:20:32Z"
+          "updatedAt": "2026-12-31T06:49:35Z"
         },
         {
           "name": "factory_failed.txt",
           "tag": "latest-log",
-          "size": 3297,
-          "sizeText": "3.2 KB",
+          "size": 3416,
+          "sizeText": "3.3 KB",
           "fileType": "BIN",
           "category": "Tools",
           "downloads": 1,
           "url": "https://github.com/rahulvloger202-max/primx-packages/releases/download/latest-log/factory_failed.txt",
-          "updatedAt": "2026-12-31T02:20:32Z"
+          "updatedAt": "2026-12-31T06:49:35Z"
         },
         {
           "name": "factory_status.txt",
@@ -103,7 +103,7 @@
           "sizeText": "313 B",
           "fileType": "BIN",
           "category": "Tools",
-          "downloads": 0,
+          "downloads": 2,
           "url": "https://github.com/rahulvloger202-max/primx-packages/releases/download/latest-log/factory_status.txt",
           "updatedAt": "2026-12-30T12:17:16Z"
         },
@@ -136,7 +136,7 @@
           "sizeText": "6 B",
           "fileType": "BIN",
           "category": "Tools",
-          "downloads": 4,
+          "downloads": 6,
           "url": "https://github.com/rahulvloger202-max/primx-packages/releases/download/latest-log/primx_queue_failed.txt",
           "updatedAt": "2026-12-21T20:03:24Z"
         },
@@ -154,13 +154,13 @@
         {
           "name": "primx_remaining_status.txt",
           "tag": "latest-log",
-          "size": 374,
-          "sizeText": "374 B",
+          "size": 381,
+          "sizeText": "381 B",
           "fileType": "BIN",
           "category": "Tools",
-          "downloads": 0,
+          "downloads": 2,
           "url": "https://github.com/rahulvloger202-max/primx-packages/releases/download/latest-log/primx_remaining_status.txt",
-          "updatedAt": "2026-12-31T02:20:32Z"
+          "updatedAt": "2026-12-31T06:49:35Z"
         },
         {
           "name": "primx_sources.list",
@@ -169,9 +169,9 @@
           "sizeText": "413 B",
           "fileType": "BIN",
           "category": "Tools",
-          "downloads": 0,
+          "downloads": 5,
           "url": "https://github.com/rahulvloger202-max/primx-packages/releases/download/latest-log/primx_sources.list",
-          "updatedAt": "2026-12-31T02:20:31Z"
+          "updatedAt": "2026-12-31T06:49:35Z"
         },
         {
           "name": "primx_status.txt",
@@ -312,7 +312,7 @@
       "forks": 0,
       "branch": "main",
       "htmlUrl": "https://github.com/rahulvloger202-max/RK-Studio",
-      "updatedAt": "2026-12-31T05:15:24Z",
+      "updatedAt": "2026-12-31T13:48:27Z",
       "latestTag": "rk-uploads-v6.1",
       "aptDebCount": 0,
       "assetCount": 5,
@@ -335,7 +335,7 @@
           "sizeText": "29.92 MB",
           "fileType": "APK",
           "category": "IDEs",
-          "downloads": 9,
+          "downloads": 10,
           "url": "https://github.com/rahulvloger202-max/RK-Studio/releases/download/v6.1/app-release-6.1.apk",
           "updatedAt": "2026-12-07T05:09:47Z"
         },
