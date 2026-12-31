@@ -6,7 +6,7 @@ on:
     paths:
       - ".github/workflows/sync_primx_catalog.yml"
   schedule:
-    - cron: "45 */2 * * *"
+    - cron: "30 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -29,7 +29,9 @@ jobs:
           python3 - << 'PY'
           import datetime, gzip, json, os, re, urllib.request
 
-          SRC_REPO = "rahulvloger202-max/primx-packages"
+          OWNER = "rahulvloger202-max"
+          PRIMARY_REPO = f"{OWNER}/primx-packages"
+          FALLBACK_REPOS = [PRIMARY_REPO, f"{OWNER}/termux-packages"]
           TOKEN = os.environ.get("GH_TOKEN", "")
           HDR = {"Accept": "application/vnd.github+json", "User-Agent": "RKStudio-Sync"}
           if TOKEN:
@@ -43,9 +45,16 @@ jobs:
           def fetch_json(url):
               return json.loads(fetch_bytes(url, api=True).decode("utf-8", "replace"))
 
-          rels = fetch_json(f"https://api.github.com/repos/{SRC_REPO}/releases?per_page=50")
-          shards = [r for r in rels if re.match(r"^apt-arm64(-\d+)?$", r.get("tag_name", ""))]
-          shards.sort(key=lambda r: 1 if r["tag_name"] == "apt-arm64" else int(r["tag_name"].split("-")[-1]))
+          repo_slugs = list(FALLBACK_REPOS)
+          try:
+              user_repos = fetch_json(f"https://api.github.com/users/{OWNER}/repos?per_page=100")
+              for rr in user_repos:
+                  fn = rr.get("full_name", "")
+                  if fn and fn not in repo_slugs:
+                      repo_slugs.append(fn)
+          except Exception as e:
+              print(f"Warn repo discovery: {e}")
+          repo_slugs = [r for r in repo_slugs if r != PRIMARY_REPO] + [PRIMARY_REPO]
 
           def guess_cat(name, desc):
               n = name.lower()
@@ -62,97 +71,118 @@ jobs:
               if "library" in h and n.endswith(("-dev", "-static")): return "Libraries"
               return "CLI Tools"
 
-          def resolve_url(fname, pkg, asset_map, prefix_map, tag):
+          def resolve_url(repo_slug, fname, pkg, asset_map, prefix_map, tag):
               base = os.path.basename(fname.strip()) if fname else ""
               for c in (base, base.replace(":", "."), re.sub(r"[^A-Za-z0-9._-]", ".", base), re.sub(r"[^A-Za-z0-9._-]", "-", base)):
                   if c and c in asset_map: return asset_map[c]
-              if pkg in prefix_map: return prefix_map[pkg]
-              if base: return f"https://github.com/{SRC_REPO}/releases/download/{tag}/{base}", 0
+              for pk in (pkg, re.sub(r"[^A-Za-z0-9._-]", "-", pkg), re.sub(r"[^A-Za-z0-9._-]", ".", pkg)):
+                  if pk in prefix_map: return prefix_map[pk]
+              if base: return f"https://github.com/{repo_slug}/releases/download/{tag}/{base}", 0
               return "", 0
 
-          pkg_map, shard_tags = {}, []
-          for rel in shards:
-              tag = rel["tag_name"]
-              shard_tags.append(tag)
-              asset_map, prefix_map, page = {}, {}, 1
-              while True:
-                  try:
-                      arr = fetch_json(f"https://api.github.com/repos/{SRC_REPO}/releases/{rel['id']}/assets?per_page=100&page={page}")
-                  except Exception:
-                      break
-                  if not arr: break
-                  for a in arr:
-                      an = a.get("name", "")
-                      if an.endswith(".deb") and a.get("browser_download_url"):
-                          pair = (a["browser_download_url"], int(a.get("size") or 0))
-                          asset_map[an] = pair
-                          prefix_map[an.split("_")[0]] = pair
-                  if len(arr) < 100: break
-                  page += 1
-
-              indexed = set()
+          pkg_map, shard_tags, active_repos, source_lines = {}, [], [], []
+          for repo_slug in repo_slugs:
               try:
-                  txt = gzip.decompress(fetch_bytes(f"https://github.com/{SRC_REPO}/releases/download/{tag}/Packages.gz")).decode("utf-8", "replace")
-                  for block in re.split(r"\n\s*\n", txt.strip()):
-                      if not block.strip(): continue
-                      fields, last_k = {}, ""
-                      for ln in block.splitlines():
-                          if ln.startswith((" ", "\t")) and last_k: fields[last_k] += " " + ln.strip()
-                          elif ":" in ln:
-                              k, v = ln.split(":", 1)
-                              last_k = k.strip()
-                              fields[last_k] = v.strip()
-                      name = fields.get("Package", "").strip()
-                      if not name or name.endswith("-static"): continue
-                      url, asz = resolve_url(fields.get("Filename", ""), name, asset_map, prefix_map, tag)
-                      if not url: continue
-                      indexed.add(name)
-                      desc = re.sub(r"\s+", " ", fields.get("Description", "")).strip()[:150]
-                      pkg_map[name] = {
-                          "n": name, "v": fields.get("Version", ""), "a": fields.get("Architecture", "aarch64"),
-                          "s": asz or int(fields.get("Size") or 0), "c": guess_cat(name, desc),
-                          "sh": tag, "d": desc, "dep": fields.get("Depends", "")[:160], "u": url
-                      }
+                  rels = fetch_json(f"https://api.github.com/repos/{repo_slug}/releases?per_page=100")
               except Exception as e:
-                  print(f"Warn {tag}: {e}")
+                  print(f"Skip repo {repo_slug}: {e}")
+                  continue
+              shards = [r for r in rels if re.match(r"^apt-arm64(-\d+)?$", r.get("tag_name", ""))]
+              if not shards:
+                  continue
+              active_repos.append(repo_slug)
+              shards.sort(key=lambda r: 1 if r["tag_name"] == "apt-arm64" else int(r["tag_name"].split("-")[-1]))
 
-              for an, (url, asz) in asset_map.items():
-                  if "-static_" in an: continue
-                  parts = an[:-4].split("_")
-                  name = parts[0]
-                  if name in indexed or name in pkg_map: continue
-                  pkg_map[name] = {
-                      "n": name, "v": parts[1] if len(parts) > 1 else "", "a": parts[2] if len(parts) > 2 else "aarch64",
-                      "s": asz, "c": guess_cat(name, ""), "sh": tag,
-                      "d": f"Native com.primx {name} package ({tag}).", "dep": "", "u": url
-                  }
+              for rel in shards:
+                  tag = rel["tag_name"]
+                  if tag not in shard_tags:
+                      shard_tags.append(tag)
+                  src_line = f"deb [trusted=yes] https://github.com/{repo_slug}/releases/download/{tag} ./"
+                  if src_line not in source_lines:
+                      source_lines.append(src_line)
+
+                  asset_map, prefix_map, page = {}, {}, 1
+                  while True:
+                      try:
+                          arr = fetch_json(f"https://api.github.com/repos/{repo_slug}/releases/{rel['id']}/assets?per_page=100&page={page}")
+                      except Exception:
+                          break
+                      if not arr: break
+                      for a in arr:
+                          an = a.get("name", "")
+                          if an.endswith(".deb") and a.get("browser_download_url"):
+                              pair = (a["browser_download_url"], int(a.get("size") or 0))
+                              asset_map[an] = pair
+                              prefix_map[an.split("_")[0]] = pair
+                      if len(arr) < 100: break
+                      page += 1
+
+                  indexed = set()
+                  try:
+                      txt = gzip.decompress(fetch_bytes(f"https://github.com/{repo_slug}/releases/download/{tag}/Packages.gz")).decode("utf-8", "replace")
+                      for block in re.split(r"\n\s*\n", txt.strip()):
+                          if not block.strip(): continue
+                          fields, last_k = {}, ""
+                          for ln in block.splitlines():
+                              if ln.startswith((" ", "\t")) and last_k: fields[last_k] += " " + ln.strip()
+                              elif ":" in ln:
+                                  k, v = ln.split(":", 1)
+                                  last_k = k.strip()
+                                  fields[last_k] = v.strip()
+                          name = fields.get("Package", "").strip()
+                          if not name or name.endswith("-static"): continue
+                          url, asz = resolve_url(repo_slug, fields.get("Filename", ""), name, asset_map, prefix_map, tag)
+                          if not url: continue
+                          indexed.add(name)
+                          desc = re.sub(r"\s+", " ", fields.get("Description", "")).strip()[:150]
+                          pkg_map[name] = {
+                              "n": name, "v": fields.get("Version", ""), "a": fields.get("Architecture", "aarch64"),
+                              "s": asz or int(fields.get("Size") or 0), "c": guess_cat(name, desc),
+                              "rp": repo_slug, "sh": tag, "d": desc, "dep": fields.get("Depends", "")[:160], "u": url
+                          }
+                  except Exception as e:
+                      print(f"Warn {repo_slug}/{tag}: {e}")
+
+                  for an, (url, asz) in asset_map.items():
+                      if "-static_" in an: continue
+                      parts = an[:-4].split("_")
+                      name = parts[0]
+                      if name in indexed or name in pkg_map: continue
+                      pkg_map[name] = {
+                          "n": name, "v": parts[1] if len(parts) > 1 else "", "a": parts[2] if len(parts) > 2 else "aarch64",
+                          "s": asz, "c": guess_cat(name, ""), "rp": repo_slug, "sh": tag,
+                          "d": f"Native com.primx {name} package ({tag}).", "dep": "", "u": url
+                      }
 
           pkgs = [pkg_map[k] for k in sorted(pkg_map.keys())]
           now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
           os.makedirs("data", exist_ok=True)
           with open("data/primx-catalog.json", "w", encoding="utf-8") as f:
-              json.dump({"updatedAt": now, "repo": SRC_REPO, "shards": shard_tags, "total": len(pkgs), "packages": pkgs}, f, separators=(",", ":"))
+              json.dump({"updatedAt": now, "repo": PRIMARY_REPO, "repos": active_repos, "shards": shard_tags, "total": len(pkgs), "packages": pkgs}, f, separators=(",", ":"))
               f.write("\n")
+
+          with open("data/primx-sources.list", "w", encoding="utf-8") as f:
+              f.write("\n".join(source_lines) + ("\n" if source_lines else ""))
 
           if os.path.isfile("data/catalog.json") and pkgs:
               cat = json.load(open("data/catalog.json", encoding="utf-8"))
               for app in cat.get("apps", []):
                   if app.get("id") == "primx-native-packages":
-                      app["changelog"] = f"Live auto-synced: {len(pkgs)} native com.primx packages across {len(shard_tags)} shard(s) ({', '.join(shard_tags)})."
+                      app["changelog"] = f"Live auto-synced: {len(pkgs)} native com.primx packages across {len(source_lines)} shard(s) ({', '.join(active_repos)})."
                       app["updatedAt"] = now
               cat["updatedAt"] = now
               with open("data/catalog.json", "w", encoding="utf-8") as f:
                   json.dump(cat, f, indent=2)
                   f.write("\n")
 
-          print(f"Synced {len(pkgs)} packages across {len(shard_tags)} shards: {shard_tags}")
+          print(f"Synced {len(pkgs)} packages across {len(source_lines)} shard(s) from {active_repos}")
           PY
 
       - name: Commit updated catalog if changed
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add data/primx-catalog.json data/catalog.json
+          git add data/primx-catalog.json data/primx-sources.list data/catalog.json
           if git diff --cached --quiet; then
             echo "No catalog changes."
           else
