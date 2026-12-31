@@ -21,7 +21,7 @@ window.RKUI = (function () {
     const raw = String(url || "").trim();
     if (raw === "builtin:primx") return raw;
     if (/^https?:\/\//i.test(raw)) return raw;
-    if (/^data:image\/(png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/i.test(raw)) return raw;
+    if (/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/i.test(raw)) return raw;
     return "";
   }
 
@@ -43,13 +43,11 @@ window.RKUI = (function () {
   function toast(message, type) {
     const root = document.getElementById("toastRoot");
     if (!root) return;
-    clearTimeout(toast._t);
-    root.innerHTML = "";
     const item = document.createElement("div");
     item.className = "toast" + (type ? " " + type : "");
     item.textContent = String(message || "");
     root.appendChild(item);
-    toast._t = setTimeout(function () { item.remove(); }, 1000);
+    setTimeout(function () { item.remove(); }, 3000);
   }
 
   function copyText(text, label) {
