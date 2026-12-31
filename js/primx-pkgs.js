@@ -25,7 +25,17 @@ window.RKPrimxPkgs = (function () {
   }
   function saveCache() { try { localStorage.setItem(CACHE_KEY, JSON.stringify({ updatedAt: state.updatedAt, syncedAt: state.syncedAt, shards: state.shards, packages: state.packages })); } catch (e) {} }
   function buildAptSetupCmd() {
-    const lines = (state.shards.length ? state.shards : ["apt-arm64"]).map(function (sh) { return "deb [trusted=yes] https://github.com/" + SRC_REPO + "/releases/download/" + sh + " ./"; });
+    const seen = new Set(), lines = [];
+    state.packages.forEach(function (p) {
+      const rp = p.rp || SRC_REPO, sh = p.sh || "apt-arm64";
+      const ln = "deb [trusted=yes] https://github.com/" + rp + "/releases/download/" + sh + " ./";
+      if (!seen.has(ln)) { seen.add(ln); lines.push(ln); }
+    });
+    if (!lines.length) {
+      (state.shards.length ? state.shards : ["apt-arm64", "apt-arm64-2"]).forEach(function (sh) {
+        lines.push("deb [trusted=yes] https://github.com/" + SRC_REPO + "/releases/download/" + sh + " ./");
+      });
+    }
     return 'printf "' + lines.join("\\n") + '\\n" > "$PREFIX/etc/apt/sources.list" && apt-get update';
   }
   function triggerDownload(pkg) {
@@ -37,7 +47,7 @@ window.RKPrimxPkgs = (function () {
     return c === "compilers" ? "Compilers" : c === "languages" ? "IDEs" : c === "networking" ? "Networking" : c === "system" ? "Termux" : (c === "editors" || c === "cli tools") ? "Scripts" : "Tools";
   }
   function skelHtml() { return '<div class="rk-skel-list">' + [1,2,3,4].map(function () { return '<div class="rk-skel-row"><div class="rk-skel rk-skel-ico"></div><div class="rk-skel-lines"><div class="rk-skel rk-skel-l1"></div><div class="rk-skel rk-skel-l2"></div></div></div>'; }).join("") + '</div>'; }
-  function cartCommand() { const l = Array.from(cart); return l.length ? ("apt-get update && apt-get install -y " + l.join(" ")) : ""; }
+  function cartCommand() { const l = Array.from(cart); return l.length ? ("pkg install " + l.join(" ")) : ""; }
 
   function renderCartBar() {
     const bar = document.getElementById("pxCartBar");
@@ -130,18 +140,17 @@ window.RKPrimxPkgs = (function () {
   }
 
   function openPackageModal(pkg) {
-    const aptCmd = "apt-get update && apt-get install -y " + pkg.n, fn = (pkg.u || "").split("/").pop() || (pkg.n + ".deb");
+    const aptCmd = "pkg install " + pkg.n, fn = (pkg.u || "").split("/").pop() || (pkg.n + ".deb");
     const curlCmd = 'curl -fSL -o "' + fn + '" "' + pkg.u + '" && dpkg -i "' + fn + '"';
     let inC = cart.has(pkg.n);
     const box = document.createElement("div"); box.className = "form-stack";
     box.innerHTML = '<div class="icon-preview-row"><div class="icon-preview-box">' + RKIcons.generateAppLogo(pkg.n, iconCat(pkg.c)) + '</div><div style="min-width:0;flex:1;"><strong>' + RKUI.escapeHtml(pkg.n) + '</strong><div class="card-sub mono">' + RKUI.escapeHtml((pkg.v || "arm64") + " • " + RKUI.formatBytes(pkg.s || 0)) + '</div><div class="badge-row"><span class="pill-badge ok">' + RKUI.escapeHtml(pkg.sh || "apt-arm64") + '</span><span class="pill-badge cobalt">' + RKUI.escapeHtml(pkg.c || "CLI") + '</span></div></div></div>' +
       '<p style="font-size:0.86rem;">' + RKUI.escapeHtml(pkg.d || ("Native com.primx package: " + pkg.n)) + '</p>' +
       (pkg.dep ? '<div class="field"><label>Depends</label><div class="card-sub mono">' + RKUI.escapeHtml(pkg.dep) + '</div></div>' : '') +
-      '<div class="card-actions"><button type="button" class="btn btn-ok btn-grow" id="pxDl">' + RKIcons.get("download") + '<span>Download .DEB</span></button><button type="button" class="btn btn-secondary" id="pxCpLink" title="Copy Direct Link">' + RKIcons.get("link") + '<span>Link</span></button><button type="button" class="btn btn-secondary" id="pxCt">' + RKIcons.get(inC ? "check" : "plus") + '<span>' + (inC ? "In Cart" : "Bundle") + '</span></button></div>' +
+      '<div class="card-actions"><button type="button" class="btn btn-ok btn-grow" id="pxDl">' + RKIcons.get("download") + '<span>Download .DEB</span></button><button type="button" class="btn btn-secondary" id="pxCt">' + RKIcons.get(inC ? "check" : "plus") + '<span>' + (inC ? "In Cart" : "Bundle") + '</span></button></div>' +
       '<div class="field"><label>PrimX Terminal (pxp$)</label><pre class="code-box">' + RKUI.escapeHtml(aptCmd) + '</pre><button type="button" class="btn btn-secondary btn-sm" id="pxAp">' + RKIcons.get("terminal") + '<span>Copy apt</span></button></div>' +
       '<div class="field"><label>Offline cURL + dpkg</label><pre class="code-box">' + RKUI.escapeHtml(curlCmd) + '</pre><button type="button" class="btn btn-secondary btn-sm" id="pxCu">' + RKIcons.get("copy") + '<span>Copy cURL</span></button></div>';
     box.querySelector("#pxDl").addEventListener("click", function () { triggerDownload(pkg); });
-    const lkb = box.querySelector("#pxCpLink"); if (lkb) lkb.addEventListener("click", function () { RKUI.copyText(pkg.u, "Direct .DEB link copied!"); });
     const cb = box.querySelector("#pxCt"); cb.addEventListener("click", function () { inC = toggleCart(pkg.n); cb.innerHTML = RKIcons.get(inC ? "check" : "plus") + '<span>' + (inC ? "In Cart" : "Bundle") + '</span>'; });
     box.querySelector("#pxAp").addEventListener("click", function () { RKUI.copyText(aptCmd, "apt copied"); });
     box.querySelector("#pxCu").addEventListener("click", function () { RKUI.copyText(curlCmd, "cURL copied"); });
