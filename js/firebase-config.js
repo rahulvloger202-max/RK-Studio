@@ -1,10 +1,6 @@
 window.RK_CONFIG = {
   adminEmail: "r45774092@gmail.com",
-  adminEmails: [
-    "r45774092@gmail.com",
-    "rahulvloger202@gmail.com",
-    "alkroyan@gmail.com"
-  ],
+  adminEmails: ["r45774092@gmail.com", "rahulvloger202@gmail.com", "alkroyan@gmail.com"],
   masterApi: "https://rk-studio-api.onrender.com",
   firebase: {
     apiKey: "AIzaSyBD3c8of7HO8aE4Orvvf-9enR6aGULQygc",
