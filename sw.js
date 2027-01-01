@@ -1,4 +1,4 @@
-const CACHE_NAME = "rk-hub-v42";
+const CACHE_NAME = "rk-hub-v42-owners3";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
